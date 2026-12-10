@@ -112,6 +112,11 @@
   #tabs button { flex: 1; max-width: 170px; background: transparent; color: var(--dim); border: 0; min-height: 52px; padding: 4px; font-size: 12px; font-weight: 600; display: grid; gap: 2px; justify-items: center; }
   #tabs button span { font-size: 20px; line-height: 1; filter: grayscale(1); opacity: .7; }
   #tabs button.on { color: var(--accent); } #tabs button.on span { filter: none; opacity: 1; }
+  .titleWrap { position: relative; display: inline-block; }
+  .titleWrap select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; opacity: 0; }
+  button.icon { background: none; border: 0; color: var(--dim); font-size: 22px; min-height: 40px; padding: 4px 8px; font-weight: 400; }
+  .chart i { max-width: 36px; }
+  .kv.tap { cursor: pointer; }
   .tabOff { display: none !important; }
   .hidden { display: none !important; }
 </style>
@@ -138,16 +143,12 @@
   <section id="boardView" class="hidden">
     <div class="row">
       <div class="grow">
-        <h1 id="compName">Step Tracker</h1>
+        <div class="titleWrap"><h1 id="compName">Step Tracker</h1><select id="compPick" class="hidden" aria-label="Competition"></select></div>
         <div id="compInfo" class="dim small"></div>
         <div id="stakes" class="small" style="margin-top:2px"></div>
       </div>
-      <button id="refreshBtn" class="ghost" aria-label="Refresh">↻</button>
+      <button id="refreshBtn" class="icon" aria-label="Refresh">↻</button>
     </div>
-    <div id="compPickWrap" class="hidden" style="margin-top:8px">
-      <select id="compPick" aria-label="Competition"></select>
-    </div>
-
     <div id="recapCard" class="card hidden">
       <div class="row"><h2 class="grow">Yesterday</h2><button id="recapClose" class="link" aria-label="Dismiss" style="text-decoration:none;font-size:18px;padding:0 4px">✕</button></div>
       <div id="recap"></div>
@@ -162,10 +163,6 @@
       </div>
       <p id="chase" class="small" style="margin:8px 0 0"></p>
       <p id="pace" class="small dim" style="margin:2px 0 0"></p>
-      <div class="row orgOnly hidden" style="margin-top:10px">
-        <input id="todayInput" class="grow" type="number" inputmode="numeric" min="0" max="200000" placeholder="Today's total">
-        <button id="todaySave">Save</button>
-      </div>
       <p id="saveMsg" class="small dim" style="margin:6px 0 0"></p>
     </div>
 
@@ -207,17 +204,14 @@
       <div id="badges"></div>
     </div>
 
+    <div id="recCard" class="card hidden">
+      <h2>Your records</h2>
+      <div id="recs"></div>
+    </div>
+
     <div id="fameCard" class="card hidden">
       <h2>Hall of fame</h2>
       <div id="fame"></div>
-    </div>
-
-    <div class="card orgOnly hidden">
-      <details id="pastDays">
-        <summary>Fix a past day</summary>
-        <p class="dim small">Saving replaces that day's number.</p>
-        <div id="pastList"></div>
-      </details>
     </div>
 
     <div class="card orgOnly hidden">
@@ -381,7 +375,7 @@
   }
 
   // ---------- state ----------
-  var data = null, pickedComp = "", busy = false, openRow = "", view = "all";
+  var data = null, pickedComp = "", busy = false, openRow = "", view = "all", duelAll = false, badgeOpen = {};
   var GOAL = Number(cfg.dailyGoal) || 8000, KM_PER_STEP = 0.000762;
   var REACTIONS = ["\uD83D\uDC4F", "\uD83D\uDD25", "\uD83D\uDCAA", "\uD83D\uDC40", "\uD83D\uDE34", "\uD83D\uDC22"];
   var AVATARS = ["\uD83E\uDD8A", "\uD83D\uDC3C", "\uD83E\uDD81", "\uD83D\uDC38", "\uD83D\uDC19", "\uD83E\uDD84", "\uD83D\uDC22", "\uD83D\uDC27", "\uD83D\uDE80", "\u26A1", "\uD83D\uDD25", "\uD83C\uDF35", "\uD83C\uDF55", "\uD83D\uDC5F", "\uD83C\uDFA7", "\uD83D\uDC51"];
@@ -398,10 +392,16 @@
   }
   // The row tray: on your own row the emoji and colour picker; on anyone else's the reactions,
   // their month against yours and their trophies.
-  function buildTray(p, mine, day, tb, shelf) {
+  function buildTray(p, mine, day, tb, shelf, info) {
     var tray = el("div", "tray"); tray.onclick = function (ev) { ev.stopPropagation(); };
     function btn(cls, text, on, fn) { var b = el("button", cls + (on ? " on" : ""), text); b.onclick = function (ev) { ev.stopPropagation(); fn(); }; tray.appendChild(b); return b; }
     var self = p.id === mine.id, body = el("div", "trayBody"), tr = trophyText(shelf[p.id]);
+    var rxKeys = Object.keys(info.rx);
+    if (rxKeys.length) body.appendChild(kv("Reactions today", rxKeys.map(function (k) { return k + (info.rx[k] > 1 ? "\u00D7" + info.rx[k] : ""); }).join("  ")));
+    if (info.won) body.appendChild(kv("Days won", info.won));
+    if (info.pace) body.appendChild(kv("Pace", info.pace));
+    if (info.hook) body.appendChild(kv("\uD83C\uDFB2 Stakes", info.hook));
+    if (info.synced) body.appendChild(kv("Last sync", info.synced));
     if (self) {
       var look = function (e, c) { act("set_look", { p_code: code(), p_name: me(), p_emoji: e, p_color: c }); };
       tray.appendChild(el("div", "lbl", "Emoji"));
@@ -426,6 +426,7 @@
         var elapsed = tb.days.filter(function (d) { return d <= tb.lastDay; }).length;
         tb.days.forEach(function (d) {
           var a = tb.per[p.id][d] || 0, b = tb.per[mine.id][d] || 0, fut = d > tb.lastDay;
+          if (fut) return;
           if (!fut && d < day) { if (a > b) theirs++; else if (b > a) yours++; }
           [[a, "a"], [b, "b"]].forEach(function (x) {
             var i = el("i", fut ? "none" : x[1]); i.style.height = (fut || !mx ? 0 : Math.max(2, Math.round(x[0] / mx * 100))) + "%";
@@ -604,10 +605,10 @@
     // header
     var pick = $("compPick"); pick.textContent = "";
     data.competitions.forEach(function (c) { var o = el("option", "", c.name); o.value = c.id; pick.appendChild(o); });
-    $("compPickWrap").classList.toggle("hidden", data.competitions.length < 2);
+    var manyComps = data.competitions.length > 1; $("compPick").classList.toggle("hidden", !manyComps);
     if (comp) {
       pick.value = comp.id;
-      $("compName").textContent = comp.name;
+      $("compName").textContent = comp.name + (manyComps ? " \u25BE" : "");
       var len = daysBetween(comp.start, comp.end) + 1, info;
       if (t < comp.start) { var n = daysBetween(t, comp.start); info = "Starts " + nice(comp.start) + " \u00B7 in " + n + (n === 1 ? " day" : " days"); }
       else if (t > comp.end) info = "Finished " + nice(comp.end);
@@ -683,32 +684,41 @@
       if (was && was !== rank) { var up = was > rank; var mv = el("span", "mv " + (up ? "up" : "down"), (up ? "\u25B2" : "\u25BC") + Math.abs(was - rank)); mv.setAttribute("aria-label", (up ? "Up " : "Down ") + Math.abs(was - rank) + " since yesterday"); nm.appendChild(mv); }
       row.appendChild(nm);
       row.appendChild(el("div", "total", fmt(r.total)));
-      var tags = el("div", "tags");
-      if (view === "all" && hook[r.p.id]) tags.appendChild(el("span", "stale", "\uD83C\uDFB2 " + (finished ? "owes it" : "on the hook")));
-      if (running && lateEnough && !Object.prototype.hasOwnProperty.call(todayBy, r.p.id)) tags.appendChild(el("span", "stale", "no sync today"));
-      if (tags.children.length) row.appendChild(tags);
       var bar = el("div", "bar"), fill = el("i"); fill.style.width = (top ? Math.max(2, Math.round(r.total / top * 100)) : 0) + "%"; if (okColor(r.p.color)) fill.style.background = r.p.color; bar.appendChild(fill); row.appendChild(bar);
-      var sub = el("div", "sub"), wonTxt = w ? w + (w === 1 ? " day won" : " days won") : "";
-      var behind = rank > 1 && top ? fmt(top - r.total) + " behind" : "";
-      sub.appendChild(el("span", "", running ? "Today " + fmt(r.today) + (wonTxt ? " \u00B7 " + wonTxt : "") : wonTxt));
-      sub.appendChild(el("span", "", running ? (behind || (r.last ? "synced " + ago(r.last) : "")) : behind));
+      var sub = el("div", "sub"), behind = rank > 1 && top ? fmt(top - r.total) + " behind" : "";
+      var noSync = running && lateEnough && !Object.prototype.hasOwnProperty.call(todayBy, r.p.id);
+      sub.appendChild(el("span", "", running ? (noSync ? "No sync today" : "Today " + fmt(r.today)) : ""));
+      sub.appendChild(el("span", "", behind));
       row.appendChild(sub);
-      if (canProject && r.hasProj) {
-        var pl = el("div", "sub");
-        pl.appendChild(el("span", "", "Pace " + fmt(r.proj)));
-        pl.appendChild(el("span", "", r.projRank !== rank ? "\u2192 " + ord(r.projRank) : ""));
-        row.appendChild(pl);
-      }
       if (social) {
-        var rx = {}; (data.reactions || []).forEach(function (x) { if (x.to === r.p.id && x.d === t) rx[x.e] = (rx[x.e] || 0) + 1; });
-        if (Object.keys(rx).length) { var chips = el("div", "chips"); Object.keys(rx).forEach(function (k) { chips.appendChild(el("span", "chip", k + (rx[k] > 1 ? " " + rx[k] : ""))); }); row.appendChild(chips); }
         row.style.cursor = "pointer";
         row.onclick = function () { openRow = openRow === r.p.id ? "" : r.p.id; render(); };
-        if (openRow === r.p.id) row.appendChild(buildTray(r.p, mine, t, tb, shelf));
+        if (openRow === r.p.id) {
+          var rx = {}; (data.reactions || []).forEach(function (x) { if (x.to === r.p.id && x.d === t) rx[x.e] = (rx[x.e] || 0) + 1; });
+          row.appendChild(buildTray(r.p, mine, t, tb, shelf, {
+            rx: rx, won: w ? String(w) : "",
+            pace: canProject && r.hasProj ? fmt(r.proj) + (r.projRank !== rank ? " \u2192 " + ord(r.projRank) : "") : "",
+            hook: view === "all" && hook[r.p.id] ? (finished ? "Owes it" : "On the hook") : "",
+            synced: r.last ? ago(r.last) : ""
+          }));
+        }
       }
       board.appendChild(row);
     });
     $("tapHint").classList.toggle("hidden", !social || rows.length < 1);
+
+    // reactions sent to me today: announce each once
+    if (mine && social) {
+      var rxSeen = {}; try { rxSeen = JSON.parse(store.get("rxSeen")) || {}; } catch (e) {}
+      if (rxSeen.d !== t) rxSeen = { d: t, k: [] };
+      var whoBy = {}; data.players.forEach(function (p) { whoBy[p.id] = p.name; });
+      (data.reactions || []).forEach(function (x) {
+        if (x.to !== mine.id || x.d !== t || !whoBy[x.from]) return;
+        var key = x.from + x.e; if (rxSeen.k.indexOf(key) >= 0) return;
+        rxSeen.k.push(key); toast(whoBy[x.from] + " sent you " + x.e);
+      });
+      store.set("rxSeen", JSON.stringify(rxSeen));
+    }
 
     // chase line under my own number
     var chase = "";
@@ -778,22 +788,31 @@
       var dp = duelPairs(t, firstDay);
       if (dp.pairs.length) {
         showDuel = true;
-        dp.pairs.sort(function (a) { return mine && (a[0] === mine.id || a[1] === mine.id) ? -1 : 1; }).forEach(function (pr) {
+        var isMine = function (pr) { return mine && (pr[0] === mine.id || pr[1] === mine.id); };
+        var myPair = dp.pairs.filter(isMine)[0], others = dp.pairs.filter(function (pr) { return !isMine(pr); });
+        var drawPair = function (pr) {
           if (mine && pr[1] === mine.id) pr = [pr[1], pr[0]];
           var a = per[pr[0]][t] || 0, b = per[pr[1]][t] || 0, line = el("div", "duel");
           var l = el("div", a > b ? "lead" : "", nameOfP[pr[0]] + (mine && pr[0] === mine.id ? " (you)" : "")); l.appendChild(el("small", "", fmt(a)));
           var r2 = el("div", "r" + (b > a ? " lead" : ""), nameOfP[pr[1]]); r2.appendChild(el("small", "", fmt(b)));
           line.appendChild(l); line.appendChild(el("div", "vs", "vs")); line.appendChild(r2); duels.appendChild(line);
-        });
-        if (dp.bye) duels.appendChild(el("p", "small dim", nameOfP[dp.bye] + " sits out today."));
-        var rec = {}; data.players.forEach(function (p) { rec[p.id] = { w: 0, l: 0 }; });
-        days.forEach(function (d) {
-          if (d >= t) return;
-          duelPairs(d, firstDay).pairs.forEach(function (pr) { var a = per[pr[0]][d] || 0, b = per[pr[1]][d] || 0; if (a === b) return; rec[a > b ? pr[0] : pr[1]].w++; rec[a > b ? pr[1] : pr[0]].l++; });
-        });
-        data.players.slice().sort(function (a, b) { return rec[b.id].w - rec[a.id].w || rec[a.id].l - rec[b.id].l; }).forEach(function (p) {
-          if (rec[p.id].w + rec[p.id].l) duelRec.appendChild(kv("\u2694\uFE0F " + p.name, rec[p.id].w + "\u2013" + rec[p.id].l));
-        });
+        };
+        if (myPair) drawPair(myPair); else duels.appendChild(el("p", "small dim", "You sit out today."));
+        if (duelAll) {
+          others.forEach(drawPair);
+          if (dp.bye && !(mine && dp.bye === mine.id)) duels.appendChild(el("p", "small dim", nameOfP[dp.bye] + " sits out today."));
+          var rec = {}; data.players.forEach(function (p) { rec[p.id] = { w: 0, l: 0 }; });
+          days.forEach(function (d) {
+            if (d >= t) return;
+            duelPairs(d, firstDay).pairs.forEach(function (pr) { var a = per[pr[0]][d] || 0, b = per[pr[1]][d] || 0; if (a === b) return; rec[a > b ? pr[0] : pr[1]].w++; rec[a > b ? pr[1] : pr[0]].l++; });
+          });
+          data.players.slice().sort(function (a, b) { return rec[b.id].w - rec[a.id].w || rec[a.id].l - rec[b.id].l; }).forEach(function (p) {
+            if (rec[p.id].w + rec[p.id].l) duelRec.appendChild(kv("\u2694\uFE0F " + p.name, rec[p.id].w + "\u2013" + rec[p.id].l));
+          });
+        }
+        var tg = el("button", "link", duelAll ? "Show less" : "All duels and records");
+        tg.onclick = function () { duelAll = !duelAll; render(); };
+        duelRec.appendChild(tg);
       }
     }
     $("duelCard").classList.toggle("hidden", !showDuel);
@@ -829,32 +848,44 @@
     if (showStats) {
       var f = facts(mine.id), chart = $("chart"), elapsed = days.filter(function (d) { return d <= lastDay; }).length; chart.textContent = "";
       days.forEach(function (d) {
-        var v = per[mine.id][d] || 0, b = el("i", d > lastDay ? "none" : (f.best > 0 && d === f.bestDay ? "best" : (v >= GOAL ? "hit" : "")));
-        b.style.height = (d > lastDay || !f.best ? 0 : Math.max(2, Math.round(v / f.best * 100))) + "%"; b.title = nice(d) + ": " + fmt(v); chart.appendChild(b);
+        if (d > lastDay) return;
+        var v = per[mine.id][d] || 0, b = el("i", f.best > 0 && d === f.bestDay ? "best" : (v >= GOAL ? "hit" : ""));
+        b.style.height = (!f.best ? 0 : Math.max(2, Math.round(v / f.best * 100))) + "%"; b.title = nice(d) + ": " + fmt(v); chart.appendChild(b);
       });
-      var axis = $("axis"); axis.textContent = ""; axis.appendChild(el("span", "", nice(days[0]))); axis.appendChild(el("span", "", "green " + fmt(GOAL) + "+ \u00B7 gold best")); axis.appendChild(el("span", "", nice(days[days.length - 1])));
+      var axis = $("axis"); axis.textContent = ""; axis.appendChild(el("span", "", nice(days[0]))); axis.appendChild(el("span", "", "green " + fmt(GOAL) + "+ \u00B7 gold best")); axis.appendChild(el("span", "", nice(lastDay)));
       var st = $("stats"); st.textContent = "";
       st.appendChild(kv("Streak", (f.current ? "\uD83D\uDD25 " : "") + f.current + (f.current === 1 ? " day" : " days") + " \u00B7 best " + f.longest));
       st.appendChild(kv("Best day", f.best ? fmt(f.best) + " \u00B7 " + nice(f.bestDay) : "\u2013"));
       st.appendChild(kv("Average", fmt(Math.round(f.total / Math.max(1, elapsed)))));
       st.appendChild(kv("Distance", dist(f.total)));
-      if (trophyText(shelf[mine.id])) st.appendChild(kv("Trophies", trophyText(shelf[mine.id])));
+    }
+
+    // your records and trophies (More tab)
+    var recs = $("recs"); recs.textContent = "";
+    if (mine) {
       var myRec = records(mine.id);
       if (myRec.day) {
-        st.appendChild(kv("\uD83C\uDFC5 Record day", fmt(myRec.day) + " \u00B7 " + nice(myRec.dayOn)));
-        st.appendChild(kv("\uD83C\uDFC5 Record week", fmt(myRec.week) + " \u00B7 " + nice(myRec.weekOf)));
-        st.appendChild(kv("\uD83C\uDFC5 Record streak", myRec.streak + (myRec.streak === 1 ? " day" : " days")));
+        recs.appendChild(kv("\uD83C\uDFC5 Record day", fmt(myRec.day) + " \u00B7 " + nice(myRec.dayOn)));
+        recs.appendChild(kv("\uD83C\uDFC5 Record week", fmt(myRec.week) + " \u00B7 " + nice(myRec.weekOf)));
+        recs.appendChild(kv("\uD83C\uDFC5 Record streak", myRec.streak + (myRec.streak === 1 ? " day" : " days")));
         var oldRec = null; try { oldRec = JSON.parse(store.get("rec")); } catch (e) {}
         if (oldRec) [["day", "day", fmt(myRec.day)], ["week", "week", fmt(myRec.week)], ["streak", "streak", myRec.streak + " days"]].forEach(function (k) {
           if (myRec[k[0]] > (oldRec[k[0]] || 0) && store.get("recT." + k[0]) !== t) { store.set("recT." + k[0], t); toast("\uD83C\uDFC5 New record " + k[1] + ": " + k[2] + "!"); confetti(); }
         });
         store.set("rec", JSON.stringify({ day: myRec.day, week: myRec.week, streak: myRec.streak }));
       }
+      if (trophyText(shelf[mine.id])) recs.appendChild(kv("Trophies", trophyText(shelf[mine.id])));
     }
+    $("recCard").classList.toggle("hidden", !recs.children.length);
 
     // badges across the group
     var badges = $("badges"); badges.textContent = "";
-    if (tb && monthTop > 0) badgeHolders(tb).forEach(function (b) { badges.appendChild(kv(b.icon + " " + b.label, b.who.map(function (x) { return x.name; }).join(" & ") + " \u00B7 " + b.text)); });
+    if (tb && monthTop > 0) badgeHolders(tb).forEach(function (b) {
+      var many = b.who.length > 2, open = badgeOpen[b.label];
+      var line = kv(b.icon + " " + b.label, (many && !open ? b.who.length + " tied" : b.who.map(function (x) { return x.name; }).join(", ")) + " \u00B7 " + b.text);
+      if (many) { line.className += " tap"; line.onclick = function () { badgeOpen[b.label] = !open; render(); }; }
+      badges.appendChild(line);
+    });
     $("badgeCard").classList.toggle("hidden", !badges.children.length);
 
     // yesterday's recap, once a day per phone until dismissed
@@ -884,20 +915,6 @@
       }
     }
     $("recapCard").classList.toggle("hidden", !showRecap);
-
-    // past days
-    var list = $("pastList"); list.textContent = "";
-    for (var i = 1; i <= 7; i++) {
-      (function (d) {
-        var cur = mine && data.steps.filter(function (s) { return s.p === mine.id && s.d === d; })[0];
-        var line = el("div", "day");
-        line.appendChild(el("span", "", parse(d).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })));
-        var inp = el("input"); inp.type = "number"; inp.inputMode = "numeric"; inp.min = 0; inp.value = cur ? cur.s : ""; inp.setAttribute("aria-label", "Steps on " + d);
-        var b = el("button", "ghost", "Save");
-        b.onclick = function () { saveDay(d, inp.value, b); };
-        line.appendChild(inp); line.appendChild(b); list.appendChild(line);
-      })(iso(addDays(new Date(), -i)));
-    }
 
     // setup values
     $("scName").textContent = me(); $("scCode").textContent = code();
@@ -949,7 +966,7 @@
     if (fw.getAttribute("data-sig") !== sig) {
       var keep = fw.value; fw.textContent = ""; fw.setAttribute("data-sig", sig);
       data.players.forEach(function (p) { var o = el("option", "", p.name); o.value = p.name; fw.appendChild(o); });
-      if (keep) fw.value = keep;
+      fw.value = keep || (mine ? mine.name : fw.value);
     }
     if (!$("fixDay").value) $("fixDay").value = t;
   }
@@ -963,19 +980,6 @@
       else if (!quiet || !data) { show(data ? "board" : "join"); (data ? $("saveMsg") : $("joinErr")).textContent = msg(e); }
     }
     busy = false;
-  }
-
-  async function saveDay(day, value, btn) {
-    var v = Number(value), out = $("saveMsg");
-    if (value === "" || !isFinite(v) || v < 0 || v > 200000) { out.className = "small bad"; out.textContent = ERR.bad_steps; return; }
-    btn.disabled = true;
-    try {
-      await rpc("log_steps", { p_code: code(), p_name: me(), p_day: day, p_steps: Math.round(v), p_replace: true });
-      out.className = "small dim"; out.textContent = "Saved " + fmt(Math.round(v)) + " for " + (day === today() ? "today" : nice(day)) + ".";
-      $("todayInput").value = "";
-      await refresh();
-    } catch (e) { out.className = "small bad"; out.textContent = msg(e); }
-    btn.disabled = false;
   }
 
   async function admin(fn, args, after) {
@@ -1009,14 +1013,13 @@
     catch (e) { err.textContent = msg(e); }
     this.disabled = false;
   };
-  $("todaySave").onclick = function () { saveDay(today(), $("todayInput").value, this); };
   $("refreshBtn").onclick = function () { refresh(); };
   $("compPick").onchange = function () { pickedComp = this.value; render(); };
   $("switchBtn").onclick = function () { store.del("name"); data = null; $("joinCode").value = code(); show("join"); };
   $("presetThis").onclick = function () { preset(0); };
   $("presetNext").onclick = function () { preset(1); };
   // bottom tabs: every card belongs to one section
-  var SECTION = { recapCard: "race", podiumCard: "race", duelCard: "race", teamCard: "stats", statsCard: "stats", badgeCard: "stats", fameCard: "more", signedIn: "more" };
+  var SECTION = { recapCard: "race", podiumCard: "race", duelCard: "race", teamCard: "stats", statsCard: "stats", badgeCard: "stats", recCard: "more", fameCard: "more", signedIn: "more" };
   [].forEach.call($("boardView").children, function (n) {
     var sec = SECTION[n.id] || (n.querySelector && n.querySelector("#myToday, #board") ? "race" : (n.classList.contains("orgOnly") ? "more" : ""));
     if (sec) n.setAttribute("data-sec", sec);
