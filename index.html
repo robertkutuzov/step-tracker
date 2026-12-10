@@ -41,7 +41,6 @@
   .big { font-size: 40px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .player { display: grid; grid-template-columns: 44px 1fr auto; gap: 4px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
   .player:first-of-type { border-top: 0; }
-  .player.me .name::after { content: " (you)"; color: var(--dim); font-weight: 500; }
   .rank { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--bg); border: 2px solid var(--line); font-size: 14px; }
   .r1 .rank { border-color: var(--gold); color: var(--gold); }
   .r2 .rank { border-color: var(--silver); color: var(--silver); }
@@ -56,6 +55,19 @@
   .day input, .day button { min-height: 40px; padding: 8px 10px; }
   code { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; font-size: 12px; word-break: break-all; }
   ol { padding-left: 20px; margin: 8px 0; } li { margin: 6px 0; }
+  .player.me .nm::after { content: " (you)"; color: var(--dim); font-weight: 500; }
+  .crown { margin-left: 5px; }
+  .mv { font-size: 12px; font-weight: 700; margin-left: 6px; }
+  .mv.up { color: var(--accent); } .mv.down { color: var(--bad); }
+  .podium { display: flex; align-items: flex-end; gap: 8px; text-align: center; }
+  .pod { flex: 1; min-width: 0; }
+  .pod .pn { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pod .pt { font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .pod .blk { border-radius: 10px 10px 0 0; margin-top: 6px; display: grid; place-items: center; font-weight: 800; font-size: 20px; color: #14202c; }
+  .p1 .blk { height: 92px; background: var(--gold); } .p2 .blk { height: 64px; background: var(--silver); } .p3 .blk { height: 44px; background: var(--bronze); }
+  .fame { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .fame:first-child { border-top: 0; }
+  #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -96,6 +108,7 @@
         <div class="grow"><div id="myToday" class="big">0</div><div id="mySync" class="dim small"></div></div>
         <a id="syncBtn" class="ghost" href="#">Sync now</a>
       </div>
+      <p id="chase" class="small" style="margin:8px 0 0"></p>
       <div class="row" style="margin-top:10px">
         <input id="todayInput" class="grow" type="number" inputmode="numeric" min="0" max="200000" placeholder="Type today's total">
         <button id="todaySave">Save</button>
@@ -103,9 +116,20 @@
       <p id="saveMsg" class="small dim" style="margin:6px 0 0"></p>
     </div>
 
+    <div id="podiumCard" class="card hidden">
+      <h2 id="podiumTitle">Podium</h2>
+      <div id="podium" class="podium"></div>
+      <p id="fourth" class="small dim" style="margin:10px 0 0;text-align:center"></p>
+    </div>
+
     <div class="card">
       <div class="row"><h2 id="boardTitle" class="grow">Leaderboard</h2><h2>Total steps</h2></div>
       <div id="board"></div>
+    </div>
+
+    <div id="fameCard" class="card hidden">
+      <h2>Hall of fame</h2>
+      <div id="fame"></div>
     </div>
 
     <div class="card orgOnly hidden">
@@ -157,18 +181,20 @@
     <p class="small dim" style="text-align:center">Signed in as <b id="whoami"></b> · <button id="switchBtn" class="link">switch person</button></p>
   </section>
 </main>
+<canvas id="confetti" class="hidden" aria-hidden="true"></canvas>
 
 <script src="config.js"></script>
 <script>
 (function () {
   "use strict";
   var cfg = window.STEP_CONFIG || {};
-  var LIVE = !!(cfg.supabaseUrl && cfg.supabaseKey);
+  var LIVE = !!(cfg.supabaseUrl && cfg.supabaseKey) && !/[?&]demo\b/.test(location.search);
+  var NS = LIVE ? "steps." : "stepsdemo.";
   var $ = function (id) { return document.getElementById(id); };
   var store = {
-    get: function (k) { try { return localStorage.getItem("steps." + k) || ""; } catch (e) { return ""; } },
-    set: function (k, v) { try { localStorage.setItem("steps." + k, v); } catch (e) {} },
-    del: function (k) { try { localStorage.removeItem("steps." + k); } catch (e) {} }
+    get: function (k) { try { return localStorage.getItem(NS + k) || ""; } catch (e) { return ""; } },
+    set: function (k, v) { try { localStorage.setItem(NS + k, v); } catch (e) {} },
+    del: function (k) { try { localStorage.removeItem(NS + k); } catch (e) {} }
   };
 
   // ---------- dates (always the phone's local calendar day) ----------
@@ -189,20 +215,22 @@
   // ---------- demo backend (used until config.js is filled in) ----------
   var demo = (function () {
     function load() {
-      var raw = store.get("demo");
+      var raw = store.get("data");
       if (raw) { try { return JSON.parse(raw); } catch (e) {} }
       var now = new Date(), first = new Date(now.getFullYear(), now.getMonth(), 1), last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-      var s = { players: [], competitions: [{ id: "c1", name: now.toLocaleDateString(undefined, { month: "long", year: "numeric" }), start: iso(first), end: iso(last) }], steps: [] };
+      var pFirst = new Date(now.getFullYear(), now.getMonth() - 1, 1), pLast = new Date(now.getFullYear(), now.getMonth(), 0);
+      var mName = function (d) { return d.toLocaleDateString(undefined, { month: "long", year: "numeric" }); };
+      var s = { players: [], competitions: [{ id: "c0", name: mName(pFirst), start: iso(pFirst), end: iso(pLast) }, { id: "c1", name: mName(now), start: iso(first), end: iso(last) }], steps: [] };
       ["Alex", "Sam", "Jordan", "Riley"].forEach(function (n, i) {
         s.players.push({ id: "p" + i, name: n });
-        for (var d = new Date(first); d <= now; d = addDays(d, 1)) {
-          s.steps.push({ p: "p" + i, d: iso(d), s: 4000 + ((i * 2971 + d.getDate() * 1873) % 9000), u: new Date().toISOString() });
+        for (var d = new Date(pFirst); d <= now; d = addDays(d, 1)) {
+          s.steps.push({ p: "p" + i, d: iso(d), s: 4000 + ((i * 2971 + d.getDate() * 1873 + d.getMonth() * 911) % 9000), u: new Date().toISOString() });
         }
       });
       return s;
     }
     var s = load();
-    function save() { store.set("demo", JSON.stringify(s)); }
+    function save() { store.set("data", JSON.stringify(s)); }
     function need(code) { if (code !== "demo") throw new Error("bad_code"); }
     function needAdmin(code) { if (code !== "demo") throw new Error("bad_admin_code"); }
     function who(name) { return s.players.filter(function (p) { return p.name.toLowerCase() === String(name).trim().toLowerCase(); })[0]; }
@@ -268,6 +296,44 @@
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
+  var FAR = "9999-12-31";
+  // Totals and places for a competition, counting days up to and including upTo.
+  function standings(comp, upTo) {
+    var rows = data.players.map(function (p) {
+      var total = 0, last = null;
+      data.steps.forEach(function (s) {
+        if (s.p !== p.id || !comp || s.d < comp.start || s.d > comp.end || s.d > upTo) return;
+        total += s.s; if (!last || s.u > last) last = s.u;
+      });
+      return { p: p, total: total, last: last };
+    }).sort(function (a, b) { return b.total - a.total || a.p.name.localeCompare(b.p.name); });
+    rows.forEach(function (r) { r.rank = 1 + rows.filter(function (o) { return o.total > r.total; }).length; });
+    return rows;
+  }
+  // How many days each person had the most steps (a tie counts for both), up to and including upTo.
+  function dayWins(comp, upTo) {
+    var best = {}, wins = {}, ids = {};
+    data.players.forEach(function (p) { ids[p.id] = 1; });
+    var inRange = data.steps.filter(function (s) { return ids[s.p] && s.s > 0 && s.d >= comp.start && s.d <= comp.end && s.d <= upTo; });
+    inRange.forEach(function (s) { if (!(best[s.d] >= s.s)) best[s.d] = s.s; });
+    inRange.forEach(function (s) { if (s.s === best[s.d]) wins[s.p] = (wins[s.p] || 0) + 1; });
+    return wins;
+  }
+  function ord(n) { return n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] || "th")); }
+
+  function confetti() {
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var c = $("confetti"), g = c.getContext("2d"), W = c.width = innerWidth, H = c.height = innerHeight, t0 = performance.now();
+    var cols = ["#f5c542", "#3ddc97", "#ff7a7a", "#6fb1ff", "#c9d3dd"], ps = [];
+    for (var i = 0; i < 130; i++) ps.push({ x: Math.random() * W, y: -Math.random() * H * 0.6, vx: (Math.random() - 0.5) * 2, vy: 2 + Math.random() * 3.5, s: 5 + Math.random() * 6, r: Math.random() * 6, c: cols[i % cols.length] });
+    c.classList.remove("hidden");
+    (function frame(now) {
+      var el = now - t0; g.clearRect(0, 0, W, H); g.globalAlpha = el > 3200 ? Math.max(0, 1 - (el - 3200) / 800) : 1;
+      ps.forEach(function (p) { p.x += p.vx; p.y += p.vy; p.r += 0.1; g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore(); });
+      if (el < 4000) requestAnimationFrame(frame); else c.classList.add("hidden");
+    })(t0);
+  }
+
   function render() {
     if (!data) return;
     var t = today(), comp = currentComp();
@@ -297,33 +363,80 @@
     $("mySync").textContent = todayRow ? "Updated " + ago(todayRow.u) : "Nothing logged yet today";
 
     // leaderboard
-    var rows = data.players.map(function (p) {
-      var total = 0, td = 0, last = null;
-      data.steps.forEach(function (s) {
-        if (s.p !== p.id) return;
-        if (s.d === t) td = s.s;
-        if (comp && s.d >= comp.start && s.d <= comp.end) { total += s.s; if (!last || s.u > last) last = s.u; }
-      });
-      return { p: p, total: total, today: td, last: last };
-    }).sort(function (a, b) { return b.total - a.total || a.p.name.localeCompare(b.p.name); });
-    var top = rows.length ? rows[0].total : 0;
     var finished = comp && t > comp.end, running = comp && t >= comp.start && t <= comp.end;
+    var yest = iso(addDays(new Date(), -1));
+    var rows = standings(comp, FAR), top = rows.length ? rows[0].total : 0;
+    var todayBy = {}; data.steps.forEach(function (s) { if (s.d === t) todayBy[s.p] = s.s; });
+    rows.forEach(function (r) { r.today = todayBy[r.p.id] || 0; });
+    var bestToday = running ? Math.max.apply(null, [0].concat(rows.map(function (r) { return r.today; }))) : 0;
+    var wins = comp && t >= comp.start ? dayWins(comp, running ? yest : comp.end) : {};
+    var prev = {};
+    if (running && t > comp.start) { var before = standings(comp, yest); if (before.length && before[0].total > 0) before.forEach(function (r) { prev[r.p.id] = r.rank; }); }
+
     $("boardTitle").textContent = finished ? "Final standings" : "Leaderboard";
     var board = $("board"); board.textContent = "";
     if (!rows.length) board.appendChild(el("p", "dim small", "Nobody has joined yet."));
     rows.forEach(function (r) {
-      var rank = 1 + rows.filter(function (o) { return o.total > r.total; }).length;
+      var rank = r.rank, w = wins[r.p.id] || 0;
       var row = el("div", "player r" + rank + (mine && r.p.id === mine.id ? " me" : ""));
-      row.appendChild(el("div", "rank", rank + (["st", "nd", "rd"][rank - 1] || "th")));
-      row.appendChild(el("div", "name", r.p.name));
+      row.appendChild(el("div", "rank", ord(rank)));
+      var nm = el("div", "name"); nm.appendChild(el("span", "nm", r.p.name));
+      if (bestToday > 0 && r.today === bestToday) { var cr = el("span", "crown", "\uD83D\uDC51"); cr.title = "Most steps today"; cr.setAttribute("aria-label", "Most steps today"); nm.appendChild(cr); }
+      var was = prev[r.p.id];
+      if (was && was !== rank) { var up = was > rank; var mv = el("span", "mv " + (up ? "up" : "down"), (up ? "\u25B2" : "\u25BC") + Math.abs(was - rank)); mv.setAttribute("aria-label", (up ? "Up " : "Down ") + Math.abs(was - rank) + " since yesterday"); nm.appendChild(mv); }
+      row.appendChild(nm);
       row.appendChild(el("div", "total", fmt(r.total)));
       var bar = el("div", "bar"), fill = el("i"); fill.style.width = (top ? Math.max(2, Math.round(r.total / top * 100)) : 0) + "%"; bar.appendChild(fill); row.appendChild(bar);
-      var sub = el("div", "sub");
-      sub.appendChild(el("span", "", running ? "Today " + fmt(r.today) : (rank > 1 && top ? fmt(top - r.total) + " behind" : "")));
-      sub.appendChild(el("span", "", running ? (rank > 1 ? fmt(top - r.total) + " behind" : (r.last ? "synced " + ago(r.last) : "")) : ""));
+      var sub = el("div", "sub"), wonTxt = w ? w + (w === 1 ? " day won" : " days won") : "";
+      var behind = rank > 1 && top ? fmt(top - r.total) + " behind" : "";
+      sub.appendChild(el("span", "", running ? "Today " + fmt(r.today) + (wonTxt ? " \u00B7 " + wonTxt : "") : wonTxt));
+      sub.appendChild(el("span", "", running ? (behind || (r.last ? "synced " + ago(r.last) : "")) : behind));
       row.appendChild(sub);
       board.appendChild(row);
     });
+
+    // chase line under my own number
+    var chase = "";
+    var my = mine && rows.filter(function (r) { return r.p.id === mine.id; })[0];
+    if (my && comp && t >= comp.start && rows.length > 1) {
+      if (finished) chase = "You finished " + ord(my.rank) + ".";
+      else {
+        var above = rows.filter(function (r) { return r.total > my.total; }).pop();
+        var level = rows.filter(function (r) { return r !== my && r.total === my.total; })[0];
+        var below = rows.filter(function (r) { return r.total < my.total; })[0];
+        var parts = [];
+        if (above) parts.push(fmt(above.total - my.total + 1) + " steps to pass " + above.p.name);
+        else if (!level) parts.push("You're in the lead");
+        if (level && top > 0) parts.push("Level with " + level.p.name);
+        if (below && below.total > 0) parts.push(below.p.name + " is " + fmt(my.total - below.total) + " behind you");
+        chase = parts.join(" \u00B7 ");
+      }
+    }
+    $("chase").textContent = chase;
+
+    // podium for a finished competition
+    var showPod = !!(finished && top > 0);
+    $("podiumCard").classList.toggle("hidden", !showPod);
+    if (showPod) {
+      $("podiumTitle").textContent = comp.name + " podium";
+      var pod = $("podium"); pod.textContent = "";
+      [rows[1], rows[0], rows[2]].forEach(function (r, i) {
+        var col = el("div", "pod p" + [2, 1, 3][i]);
+        if (r && r.total > 0) { col.appendChild(el("div", "pn", r.p.name)); col.appendChild(el("div", "pt", fmt(r.total))); col.appendChild(el("div", "blk", ord(r.rank))); }
+        pod.appendChild(col);
+      });
+      $("fourth").textContent = rows[3] && rows[3].total > 0 ? ord(rows[3].rank) + " \u00B7 " + rows[3].p.name + " \u00B7 " + fmt(rows[3].total) : "";
+      if (!store.get("party." + comp.id)) { store.set("party." + comp.id, "1"); confetti(); }
+    }
+
+    // hall of fame: winners of every finished competition
+    var fame = $("fame"); fame.textContent = "";
+    data.competitions.filter(function (c) { return c.end < t; }).reverse().forEach(function (c) {
+      var st = standings(c, FAR); if (!st.length || st[0].total <= 0) return;
+      var names = st.filter(function (r) { return r.rank === 1; }).map(function (r) { return r.p.name; }).join(" & ");
+      var line = el("div", "fame"); line.appendChild(el("span", "", c.name)); line.appendChild(el("b", "", "\uD83C\uDFC6 " + names + " \u00B7 " + fmt(st[0].total))); fame.appendChild(line);
+    });
+    $("fameCard").classList.toggle("hidden", !fame.children.length);
 
     // past days
     var list = $("pastList"); list.textContent = "";
