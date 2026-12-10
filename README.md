@@ -6,6 +6,8 @@ sends each person's Health steps in, and the page ranks the group for the curren
 - `index.html`: the page
 - `config.js`: the database address and key (empty = demo mode)
 - `schema.sql`: the database, run once in Supabase
+- `update-2-social.sql`: run once after `schema.sql`; adds emoji and colour per person, reactions
+  and the team goal. Until it is run the page works without those three.
 
 ## Rules the tracker follows
 

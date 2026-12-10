@@ -3,5 +3,6 @@
 window.STEP_CONFIG = {
   supabaseUrl: "https://eagykeahtubavzmqsjxj.supabase.co",
   supabaseKey: "sb_publishable_JssgXFXyn8s8jPjahNNEVQ_qWxJ5LjB",
-  shortcutName: "Step Sync"
+  shortcutName: "Step Sync",
+  dailyGoal: 8000   // steps a day that count for streaks and "goal days"
 };
