@@ -8,6 +8,8 @@ sends each person's Health steps in, and the page ranks the group for the curren
 - `schema.sql`: the database, run once in Supabase
 - `update-2-social.sql`: run once after `schema.sql`; adds emoji and colour per person, reactions
   and the team goal. Until it is run the page works without those three.
+- `update-3-stakes-rename.sql`: run once after update 2; adds the stakes line per competition and
+  renaming a person.
 
 ## Rules the tracker follows
 
