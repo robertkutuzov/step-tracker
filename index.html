@@ -95,6 +95,10 @@
   .chart.duo i.a { background: var(--accent); } .chart.duo i.b { background: var(--dim); opacity: .55; }
   .chart.duo i:nth-child(odd) { margin-left: 2px; }
   .stale { font-size: 11px; color: var(--dim); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; margin-left: 6px; font-weight: 500; }
+  .av { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 6px; }
+  .duel { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .duel:first-child { border-top: 0; }
+  .duel .r { text-align: right; } .duel .vs { color: var(--dim); font-size: 12px; } .duel .lead { font-weight: 800; } .duel small { display: block; color: var(--dim); font-variant-numeric: tabular-nums; }
   .tags { grid-column: 2 / 4; display: flex; gap: 6px; flex-wrap: wrap; }
   .tags .stale { margin-left: 0; }
   .seg { display: flex; gap: 6px; margin: 0 0 6px; }
@@ -171,6 +175,13 @@
       <div id="board"></div>
       <p id="tapHint" class="small dim hidden" style="margin:8px 0 0">Tap a name to react. Tap your own to pick your emoji and colour.</p>
       <p id="boardMsg" class="small bad" style="margin:4px 0 0"></p>
+    </div>
+
+    <div id="duelCard" class="card hidden">
+      <h2>Daily duel</h2>
+      <p class="dim small" style="margin:0 0 4px">New random pairs every day. Out-walk your opponent today to win the duel.</p>
+      <div id="duels"></div>
+      <div id="duelRec"></div>
     </div>
 
     <div id="teamCard" class="card hidden">
@@ -309,13 +320,14 @@
     function needAdmin(code) { if (code !== "demo") throw new Error("bad_admin_code"); }
     function who(name) { return s.players.filter(function (p) { return p.name.toLowerCase() === String(name).trim().toLowerCase(); })[0]; }
     return {
-      get_board: function (a) { need(a.p_code); var o = JSON.parse(JSON.stringify(s)); o.v = 3; o.reactions = o.reactions || []; return o; },
+      get_board: function (a) { need(a.p_code); var o = JSON.parse(JSON.stringify(s)); o.v = 4; o.reactions = o.reactions || []; return o; },
       set_look: function (a) { need(a.p_code); var p = who(a.p_name); if (!p) throw new Error("unknown_player"); p.emoji = a.p_emoji || ""; p.color = a.p_color || ""; save(); },
       react: function (a) {
         need(a.p_code); var p = who(a.p_name); if (!p || p.id === a.p_to) throw new Error("bad_reaction");
         s.reactions = (s.reactions || []).filter(function (x) { return !(x.from === p.id && x.to === a.p_to && x.d === a.p_day); });
         if (a.p_emoji) s.reactions.push({ from: p.id, to: a.p_to, d: a.p_day, e: a.p_emoji }); save();
       },
+      set_avatar: function (a) { need(a.p_code); var p = who(a.p_name); if (!p) throw new Error("unknown_player"); p.avatar = a.p_image || ""; save(); },
       set_stakes: function (a) { needAdmin(a.p_admin); s.competitions.forEach(function (c) { if (c.id === a.p_id) c.stakes = String(a.p_text || "").trim(); }); save(); },
       rename_player: function (a) {
         needAdmin(a.p_admin); var n = String(a.p_name).trim(); if (!n || n.length > 20) throw new Error("bad_name");
@@ -394,6 +406,14 @@
       btn("txt", "None", !p.emoji, function () { look("", p.color || ""); });
       tray.appendChild(el("div", "lbl", "Your colour"));
       COLORS.forEach(function (c) { var b = btn("sw", "", p.color === c, function () { look(p.emoji || "", c); }); b.style.background = c; b.setAttribute("aria-label", "Colour " + c); });
+      if (data.v >= 4) {
+        tray.appendChild(el("div", "lbl", "Your photo (shown in place of the emoji)"));
+        var fi = el("input"); fi.type = "file"; fi.accept = "image/*"; fi.style.display = "none";
+        fi.onchange = function () { if (fi.files && fi.files[0]) pickPhoto(fi.files[0]); };
+        tray.appendChild(fi);
+        btn("txt", okImg(p.avatar) ? "Change photo" : "Choose photo", false, function () { fi.click(); });
+        if (okImg(p.avatar)) btn("txt", "Remove photo", false, function () { act("set_avatar", { p_code: code(), p_name: me(), p_image: "" }); });
+      }
     } else {
       var cur = (data.reactions || []).filter(function (x) { return x.from === mine.id && x.to === p.id && x.d === day; })[0];
       tray.appendChild(el("div", "lbl", "React to " + p.name + "'s day"));
@@ -416,6 +436,8 @@
         body.appendChild(kv("Streak (" + fmt(GOAL) + "+ a day)", f.current + (f.current === 1 ? " day" : " days") + " \u00B7 best " + f.longest));
         body.appendChild(kv("Daily average", fmt(Math.round(f.total / Math.max(1, elapsed)))));
       }
+      var rc = records(p.id);
+      if (rc.day) body.appendChild(kv("All-time best day", fmt(rc.day) + " on " + nice(rc.dayOn)));
     }
     if (tr) body.appendChild(kv("Trophies", tr));
     if (body.children.length) tray.appendChild(body);
@@ -514,6 +536,39 @@
     }
     return { days: days, per: per, lastDay: lastDay, facts: facts };
   }
+  function okImg(v) { return typeof v === "string" && v.length < 30000 && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/=]+$/.test(v); }
+  // Shrinks a chosen picture to a 96 px square and saves it as the person's avatar.
+  function pickPhoto(file) {
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function () {
+      var c = document.createElement("canvas"), n = 96, m = Math.min(img.width, img.height); c.width = c.height = n;
+      c.getContext("2d").drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, n, n); URL.revokeObjectURL(url);
+      act("set_avatar", { p_code: code(), p_name: me(), p_image: c.toDataURL("image/jpeg", 0.82) });
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); $("boardMsg").textContent = "This phone can't read that file as a picture."; };
+    img.src = url;
+  }
+  function hashStr(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  // The day's duel pairs. Every phone draws the same pairs because the shuffle is seeded by the date.
+  // Only people who had logged steps by that day take part, so a late joiner doesn't change earlier days.
+  function duelPairs(d, firstDay) {
+    var ids = data.players.map(function (p) { return p.id; }).filter(function (id) { return firstDay[id] && firstDay[id] <= d; }).sort();
+    var seed = hashStr(d), pairs = [];
+    for (var i = ids.length - 1; i > 0; i--) { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; var j = Math.floor(seed / 4294967296 * (i + 1)), x = ids[i]; ids[i] = ids[j]; ids[j] = x; }
+    for (var k = 0; k + 1 < ids.length; k += 2) pairs.push([ids[k], ids[k + 1]]);
+    return { pairs: pairs, bye: ids.length % 2 ? ids[ids.length - 1] : null };
+  }
+  // All-time records of one person, over everything ever logged.
+  function records(pid) {
+    var r = { day: 0, dayOn: "", week: 0, weekOf: "", streak: 0 }, weeks = {}, run = 0, prevD = "";
+    data.steps.filter(function (x) { return x.p === pid; }).sort(function (a, b) { return a.d < b.d ? -1 : 1; }).forEach(function (x) {
+      if (x.s > r.day) { r.day = x.s; r.dayOn = x.d; }
+      var dt = parse(x.d), wk = iso(addDays(dt, -((dt.getDay() + 6) % 7))); weeks[wk] = (weeks[wk] || 0) + x.s;
+      if (x.s >= GOAL) { run = prevD && daysBetween(prevD, x.d) === 1 ? run + 1 : 1; prevD = x.d; if (run > r.streak) r.streak = run; } else { run = 0; prevD = ""; }
+    });
+    Object.keys(weeks).forEach(function (w) { if (weeks[w] > r.week) { r.week = weeks[w]; r.weekOf = w; } });
+    return r;
+  }
   var BADGES = [["\uD83D\uDE80", "Biggest day", "best", function (x) { return fmt(x.best); }], ["\uD83C\uDFAF", "Most goal days", "goalDays", function (x) { return x.goalDays + (x.goalDays === 1 ? " day" : " days"); }],
     ["\uD83D\uDD25", "Longest streak", "longest", function (x) { return x.longest + (x.longest === 1 ? " day" : " days"); }], ["\uD83C\uDFD6\uFE0F", "Weekend warrior", "weekend", function (x) { return fmt(x.weekend); }]];
   function badgeHolders(tb) {
@@ -589,7 +644,7 @@
       var lastRank = monthRows[monthRows.length - 1].rank, worst = lastRank > 1 ? monthRows.filter(function (r) { return r.rank === lastRank; }) : [];
       worst.forEach(function (r) { hook[r.p.id] = 1; });
       var wn = worst.map(function (r) { return r.p.name; }).join(" & ");
-      if (wn) $("stakes").textContent += finished ? ". " + wn + (worst.length > 1 ? " owe it." : " owes it.") : ". Right now that's " + wn + ".";
+      if (wn && finished) $("stakes").textContent += ". " + wn + (worst.length > 1 ? " owe it." : " owes it.");
     }
     var todayBy = {}; data.steps.forEach(function (s) { if (s.d === t) todayBy[s.p] = s.s; });
     rows.forEach(function (r) { r.today = todayBy[r.p.id] || 0; });
@@ -617,7 +672,9 @@
       var rank = r.rank, w = wins[r.p.id] || 0;
       var row = el("div", "player r" + rank + (mine && r.p.id === mine.id ? " me" : ""));
       row.appendChild(el("div", "rank", ord(rank)));
-      var nm = el("div", "name"); nm.appendChild(el("span", "nm", (r.p.emoji ? r.p.emoji + " " : "") + r.p.name));
+      var nm = el("div", "name"), hasPic = okImg(r.p.avatar);
+      if (hasPic) { var pic = el("img", "av"); pic.alt = ""; pic.src = r.p.avatar; nm.appendChild(pic); }
+      nm.appendChild(el("span", "nm", (!hasPic && r.p.emoji ? r.p.emoji + " " : "") + r.p.name));
       if (bestToday > 0 && r.today === bestToday) { var cr = el("span", "crown", "\uD83D\uDC51"); cr.title = "Most steps today"; cr.setAttribute("aria-label", "Most steps today"); nm.appendChild(cr); }
       var was = prev[r.p.id];
       if (was && was !== rank) { var up = was > rank; var mv = el("span", "mv " + (up ? "up" : "down"), (up ? "\u25B2" : "\u25BC") + Math.abs(was - rank)); mv.setAttribute("aria-label", (up ? "Up " : "Down ") + Math.abs(was - rank) + " since yesterday"); nm.appendChild(mv); }
@@ -710,6 +767,34 @@
     });
     $("fameCard").classList.toggle("hidden", !fame.children.length);
 
+    // daily duel
+    var firstDay = {}, nameOfP = {}; data.players.forEach(function (p) { nameOfP[p.id] = p.name; });
+    data.steps.forEach(function (x) { if (!firstDay[x.p] || x.d < firstDay[x.p]) firstDay[x.p] = x.d; });
+    var duels = $("duels"), duelRec = $("duelRec"), showDuel = false; duels.textContent = ""; duelRec.textContent = "";
+    if (running && tb) {
+      var dp = duelPairs(t, firstDay);
+      if (dp.pairs.length) {
+        showDuel = true;
+        dp.pairs.sort(function (a) { return mine && (a[0] === mine.id || a[1] === mine.id) ? -1 : 1; }).forEach(function (pr) {
+          if (mine && pr[1] === mine.id) pr = [pr[1], pr[0]];
+          var a = per[pr[0]][t] || 0, b = per[pr[1]][t] || 0, line = el("div", "duel");
+          var l = el("div", a > b ? "lead" : "", nameOfP[pr[0]] + (mine && pr[0] === mine.id ? " (you)" : "")); l.appendChild(el("small", "", fmt(a)));
+          var r2 = el("div", "r" + (b > a ? " lead" : ""), nameOfP[pr[1]]); r2.appendChild(el("small", "", fmt(b)));
+          line.appendChild(l); line.appendChild(el("div", "vs", "vs")); line.appendChild(r2); duels.appendChild(line);
+        });
+        if (dp.bye) duels.appendChild(el("p", "small dim", nameOfP[dp.bye] + " has no opponent today."));
+        var rec = {}; data.players.forEach(function (p) { rec[p.id] = { w: 0, l: 0 }; });
+        days.forEach(function (d) {
+          if (d >= t) return;
+          duelPairs(d, firstDay).pairs.forEach(function (pr) { var a = per[pr[0]][d] || 0, b = per[pr[1]][d] || 0; if (a === b) return; rec[a > b ? pr[0] : pr[1]].w++; rec[a > b ? pr[1] : pr[0]].l++; });
+        });
+        data.players.slice().sort(function (a, b) { return rec[b.id].w - rec[a.id].w || rec[a.id].l - rec[b.id].l; }).forEach(function (p) {
+          if (rec[p.id].w + rec[p.id].l) duelRec.appendChild(kv("\u2694\uFE0F " + p.name, rec[p.id].w + (rec[p.id].w === 1 ? " win" : " wins") + " \u00B7 " + rec[p.id].l + (rec[p.id].l === 1 ? " loss" : " losses")));
+        });
+      }
+    }
+    $("duelCard").classList.toggle("hidden", !showDuel);
+
     // together: distance, journey, team goal
     var teamTotal = monthRows.reduce(function (a, r) { return a + r.total; }, 0), team = $("team"); team.textContent = "";
     $("teamCard").classList.toggle("hidden", !(started && teamTotal > 0));
@@ -751,6 +836,18 @@
       st.appendChild(kv("Daily average", fmt(Math.round(f.total / Math.max(1, elapsed)))));
       st.appendChild(kv("Your distance", dist(f.total)));
       if (trophyText(shelf[mine.id])) st.appendChild(kv("Trophies", trophyText(shelf[mine.id])));
+      var myRec = records(mine.id);
+      if (myRec.day) {
+        st.appendChild(el("div", "lbl", "")); 
+        st.appendChild(kv("\uD83C\uDFC5 All-time best day", fmt(myRec.day) + " on " + nice(myRec.dayOn)));
+        st.appendChild(kv("\uD83C\uDFC5 All-time best week", fmt(myRec.week) + " (week of " + nice(myRec.weekOf) + ")"));
+        st.appendChild(kv("\uD83C\uDFC5 Longest streak ever", myRec.streak + (myRec.streak === 1 ? " day" : " days")));
+        var oldRec = null; try { oldRec = JSON.parse(store.get("rec")); } catch (e) {}
+        if (oldRec) [["day", "best day", fmt(myRec.day) + " steps"], ["week", "best week", fmt(myRec.week) + " steps"], ["streak", "longest streak", myRec.streak + " days"]].forEach(function (k) {
+          if (myRec[k[0]] > (oldRec[k[0]] || 0) && store.get("recT." + k[0]) !== t) { store.set("recT." + k[0], t); toast("\uD83C\uDFC5 New personal record: " + k[1] + ", " + k[2] + "!"); confetti(); }
+        });
+        store.set("rec", JSON.stringify({ day: myRec.day, week: myRec.week, streak: myRec.streak }));
+      }
     }
 
     // badges across the group
@@ -766,6 +863,11 @@
         showRecap = true;
         recap.appendChild(kv("\uD83D\uDC51 Day winner", yv.filter(function (x) { return x.v === yv[0].v; }).map(function (x) { return x.p.name; }).join(" & ") + " \u00B7 " + fmt(yv[0].v)));
         if (mine) { var myY = per[mine.id][yest] || 0; recap.appendChild(kv("Your day", fmt(myY) + " \u00B7 " + ord(1 + yv.filter(function (x) { return x.v > myY; }).length) + " of " + yv.length)); }
+        if (mine) duelPairs(yest, firstDay).pairs.forEach(function (pr) {
+          if (pr[0] !== mine.id && pr[1] !== mine.id) return;
+          var opp = pr[0] === mine.id ? pr[1] : pr[0], a = per[mine.id][yest] || 0, b = per[opp][yest] || 0;
+          recap.appendChild(kv("\u2694\uFE0F Your duel", (a > b ? "Won against " : a < b ? "Lost to " : "Drew with ") + nameOfP[opp] + " \u00B7 " + fmt(a) + " to " + fmt(b)));
+        });
         var dayB = iso(addDays(new Date(), -2));
         if (dayB >= comp.start) {
           var r1 = {}, climber = null; standings(comp, dayB).forEach(function (r) { r1[r.p.id] = r.rank; });

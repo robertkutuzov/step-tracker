@@ -10,6 +10,7 @@ sends each person's Health steps in, and the page ranks the group for the curren
   and the team goal. Until it is run the page works without those three.
 - `update-3-stakes-rename.sql`: run once after update 2; adds the stakes line per competition and
   renaming a person.
+- `update-4-photos.sql`: run once after update 3; adds a photo per person as their avatar.
 
 ## Rules the tracker follows
 
