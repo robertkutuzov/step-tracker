@@ -95,6 +95,8 @@
   .chart.duo i.a { background: var(--accent); } .chart.duo i.b { background: var(--dim); opacity: .55; }
   .chart.duo i:nth-child(odd) { margin-left: 2px; }
   .stale { font-size: 11px; color: var(--dim); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; margin-left: 6px; font-weight: 500; }
+  .tags { grid-column: 2 / 4; display: flex; gap: 6px; flex-wrap: wrap; }
+  .tags .stale { margin-left: 0; }
   .seg { display: flex; gap: 6px; margin: 0 0 6px; }
   .seg button { flex: 1; min-height: 36px; padding: 6px; background: transparent; color: var(--dim); border: 1px solid var(--line); font-weight: 600; font-size: 14px; }
   .seg button.on { background: var(--bg); color: var(--text); border-color: var(--accent); }
@@ -558,7 +560,7 @@
       $("compInfo").textContent = "No competition yet. The organiser can create one below.";
     }
 
-    $("stakes").textContent = comp && comp.stakes ? "\uD83C\uDFB2 " + comp.stakes : "";
+    $("stakes").textContent = comp && comp.stakes ? "\uD83C\uDFB2 At stake for last place: " + comp.stakes : "";
 
     // my today
     var todayRow = mine && data.steps.filter(function (s) { return s.p === mine.id && s.d === t; })[0];
@@ -581,6 +583,14 @@
     }
     var rows = standings(lb, FAR), top = rows.length ? rows[0].total : 0;
     var monthRows = lb === comp ? rows : standings(comp, FAR), monthTop = monthRows.length ? monthRows[0].total : 0;
+    // who is in last place for the stakes
+    var hook = {};
+    if (comp && comp.stakes && started && monthRows.length > 1 && monthTop > 0) {
+      var lastRank = monthRows[monthRows.length - 1].rank, worst = lastRank > 1 ? monthRows.filter(function (r) { return r.rank === lastRank; }) : [];
+      worst.forEach(function (r) { hook[r.p.id] = 1; });
+      var wn = worst.map(function (r) { return r.p.name; }).join(" & ");
+      if (wn) $("stakes").textContent += finished ? ". " + wn + (worst.length > 1 ? " owe it." : " owes it.") : ". Right now that's " + wn + ".";
+    }
     var todayBy = {}; data.steps.forEach(function (s) { if (s.d === t) todayBy[s.p] = s.s; });
     rows.forEach(function (r) { r.today = todayBy[r.p.id] || 0; });
     // projected finish: the average of the finished days carried to the last day (today counts as at least what is logged)
@@ -611,9 +621,12 @@
       if (bestToday > 0 && r.today === bestToday) { var cr = el("span", "crown", "\uD83D\uDC51"); cr.title = "Most steps today"; cr.setAttribute("aria-label", "Most steps today"); nm.appendChild(cr); }
       var was = prev[r.p.id];
       if (was && was !== rank) { var up = was > rank; var mv = el("span", "mv " + (up ? "up" : "down"), (up ? "\u25B2" : "\u25BC") + Math.abs(was - rank)); mv.setAttribute("aria-label", (up ? "Up " : "Down ") + Math.abs(was - rank) + " since yesterday"); nm.appendChild(mv); }
-      if (running && lateEnough && !Object.prototype.hasOwnProperty.call(todayBy, r.p.id)) { var stl = el("span", "stale", "no sync today"); nm.appendChild(stl); }
       row.appendChild(nm);
       row.appendChild(el("div", "total", fmt(r.total)));
+      var tags = el("div", "tags");
+      if (view === "all" && hook[r.p.id]) tags.appendChild(el("span", "stale", "\uD83C\uDFB2 " + (finished ? "owes it" : "on the hook")));
+      if (running && lateEnough && !Object.prototype.hasOwnProperty.call(todayBy, r.p.id)) tags.appendChild(el("span", "stale", "no sync today"));
+      if (tags.children.length) row.appendChild(tags);
       var bar = el("div", "bar"), fill = el("i"); fill.style.width = (top ? Math.max(2, Math.round(r.total / top * 100)) : 0) + "%"; if (okColor(r.p.color)) fill.style.background = r.p.color; bar.appendChild(fill); row.appendChild(bar);
       var sub = el("div", "sub"), wonTxt = w ? w + (w === 1 ? " day won" : " days won") : "";
       var behind = rank > 1 && top ? fmt(top - r.total) + " behind" : "";
