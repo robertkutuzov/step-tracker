@@ -23,7 +23,7 @@
   html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; background: var(--bg); color: var(--text);
     font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 28px); }
+    padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 96px); }
   main { max-width: 520px; margin: 0 auto; }
   h1 { font-size: 22px; margin: 4px 0 2px; }
   h2 { font-size: 15px; margin: 0 0 10px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
@@ -87,7 +87,7 @@
   .meter { height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; margin: 8px 0 3px; }
   .meter i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
   .mid { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 18px); background: var(--text); color: var(--bg);
+  #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 82px); background: var(--text); color: var(--bg);
     padding: 10px 16px; border-radius: 999px; font-weight: 700; font-size: 14px; z-index: 11; max-width: 90vw; text-align: center; opacity: 0; transition: opacity .3s; pointer-events: none; }
   #toast.show { opacity: 1; }
   .tray .trayBody { flex-basis: 100%; }
@@ -107,6 +107,12 @@
   .ring { --p: 0; width: 50px; height: 50px; border-radius: 50%; flex: none; display: grid; place-items: center; background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--line) 0); }
   .ring span { width: 40px; height: 40px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-size: 11px; font-weight: 700; }
   .big { font-size: 36px; }
+  #tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; display: flex; justify-content: center; background: var(--card); border-top: 1px solid var(--line);
+    padding: 6px 10px calc(env(safe-area-inset-bottom) + 6px); }
+  #tabs button { flex: 1; max-width: 170px; background: transparent; color: var(--dim); border: 0; min-height: 52px; padding: 4px; font-size: 12px; font-weight: 600; display: grid; gap: 2px; justify-items: center; }
+  #tabs button span { font-size: 20px; line-height: 1; filter: grayscale(1); opacity: .7; }
+  #tabs button.on { color: var(--accent); } #tabs button.on span { filter: none; opacity: 1; }
+  .tabOff { display: none !important; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -261,9 +267,14 @@
       </details>
     </div>
 
-    <p class="small dim" style="text-align:center">Signed in as <b id="whoami"></b> · <button id="switchBtn" class="link">switch person</button></p>
+    <p id="signedIn" class="small dim" style="text-align:center">Signed in as <b id="whoami"></b> · <button id="switchBtn" class="link">switch person</button></p>
   </section>
 </main>
+<nav id="tabs" class="hidden" aria-label="Sections">
+  <button data-tab="race"><span>🏁</span>Race</button>
+  <button data-tab="stats"><span>📊</span>Stats</button>
+  <button data-tab="more"><span>☰</span>More</button>
+</nav>
 <p id="loading" class="dim hidden" style="text-align:center;margin-top:38vh">Loading…</p>
 <div id="toast" role="status" aria-live="polite"></div>
 <canvas id="confetti" class="hidden" aria-hidden="true"></canvas>
@@ -446,7 +457,7 @@
   var me = function () { return store.get("name"); };
   var code = function () { return store.get("code"); };
 
-  function show(view) { $("loading").classList.add("hidden"); $("joinView").classList.toggle("hidden", view !== "join"); $("boardView").classList.toggle("hidden", view !== "board"); }
+  function show(view) { $("loading").classList.add("hidden"); $("tabs").classList.toggle("hidden", view !== "board"); $("joinView").classList.toggle("hidden", view !== "join"); $("boardView").classList.toggle("hidden", view !== "board"); }
 
   function currentComp() {
     var cs = data.competitions, t = today();
@@ -1013,6 +1024,20 @@
   $("switchBtn").onclick = function () { store.del("name"); data = null; $("joinCode").value = code(); show("join"); };
   $("presetThis").onclick = function () { preset(0); };
   $("presetNext").onclick = function () { preset(1); };
+  // bottom tabs: every card belongs to one section
+  var SECTION = { recapCard: "race", podiumCard: "race", duelCard: "race", teamCard: "stats", statsCard: "stats", badgeCard: "stats", fameCard: "more", signedIn: "more" };
+  [].forEach.call($("boardView").children, function (n) {
+    var sec = SECTION[n.id] || (n.querySelector && n.querySelector("#myToday, #board") ? "race" : (n.classList.contains("orgOnly") ? "more" : ""));
+    if (sec) n.setAttribute("data-sec", sec);
+  });
+  function setTab(name) {
+    if (["race", "stats", "more"].indexOf(name) < 0) name = "race";
+    store.set("tab", name);
+    [].forEach.call(document.querySelectorAll("[data-sec]"), function (n) { n.classList.toggle("tabOff", n.getAttribute("data-sec") !== name); });
+    [].forEach.call($("tabs").children, function (b) { b.classList.toggle("on", b.getAttribute("data-tab") === name); });
+  }
+  [].forEach.call($("tabs").children, function (b) { b.onclick = function () { setTab(b.getAttribute("data-tab")); window.scrollTo(0, 0); }; });
+  setTab(store.get("tab") || "race");
   [].forEach.call($("viewTabs").children, function (b) { b.onclick = function () { view = b.getAttribute("data-v"); openRow = ""; render(); }; });
   $("recapClose").onclick = function () { store.set("recap", today()); render(); };
   $("fixSave").onclick = async function () {
