@@ -560,7 +560,7 @@
       $("compInfo").textContent = "No competition yet. The organiser can create one below.";
     }
 
-    $("stakes").textContent = comp && comp.stakes ? "\uD83C\uDFB2 At stake for last place: " + comp.stakes : "";
+    $("stakes").textContent = comp && comp.stakes ? "\uD83C\uDFB2 Loser owes " + comp.stakes : "";
 
     // my today
     var todayRow = mine && data.steps.filter(function (s) { return s.p === mine.id && s.d === t; })[0];
