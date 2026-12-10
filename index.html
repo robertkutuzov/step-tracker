@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Steps">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1720">
+<title>Step Tracker</title>
+<style>
+  :root {
+    --bg: #0f1720; --card: #1a2531; --line: #2a3848; --text: #eef3f8; --dim: #93a4b6;
+    --accent: #3ddc97; --accent-ink: #06281a; --gold: #f5c542; --silver: #c9d3dd; --bronze: #d9925a; --bad: #ff7a7a;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f2f5f8; --card: #ffffff; --line: #dde4ec; --text: #14202c; --dim: #5d6f81;
+      --accent: #12a56a; --accent-ink: #ffffff; --gold: #c99400; --silver: #7d8b99; --bronze: #b0652c; --bad: #c62828; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 28px); }
+  main { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 4px 0 2px; }
+  h2 { font-size: 15px; margin: 0 0 10px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin: 12px 0; }
+  .dim { color: var(--dim); } .small { font-size: 13px; } .bad { color: var(--bad); }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .grow { flex: 1; min-width: 0; }
+  input, select, button { font: inherit; color: inherit; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); padding: 11px 12px; min-height: 46px; }
+  input, select { width: 100%; }
+  button { background: var(--accent); color: var(--accent-ink); border: 0; font-weight: 700; padding: 11px 16px; cursor: pointer; white-space: nowrap; }
+  button.ghost, a.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  a.ghost { display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; padding: 11px 16px; min-height: 46px; text-decoration: none; }
+  button.link { background: none; color: var(--dim); min-height: 0; padding: 4px 0; font-weight: 500; text-decoration: underline; }
+  button:disabled { opacity: .5; }
+  label { display: block; font-size: 13px; color: var(--dim); margin: 10px 0 4px; }
+  .banner { background: #5a4300; color: #ffe9a8; border-radius: 12px; padding: 8px 12px; font-size: 13px; margin-bottom: 8px; }
+  .big { font-size: 40px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .player { display: grid; grid-template-columns: 44px 1fr auto; gap: 4px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+  .player:first-of-type { border-top: 0; }
+  .player.me .name::after { content: " (you)"; color: var(--dim); font-weight: 500; }
+  .rank { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--bg); border: 2px solid var(--line); font-size: 14px; }
+  .r1 .rank { border-color: var(--gold); color: var(--gold); }
+  .r2 .rank { border-color: var(--silver); color: var(--silver); }
+  .r3 .rank { border-color: var(--bronze); color: var(--bronze); }
+  .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .total { font-weight: 800; font-size: 18px; text-align: right; font-variant-numeric: tabular-nums; }
+  .bar { grid-column: 2 / 4; height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+  .sub { grid-column: 2 / 4; display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); }
+  details summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+  .day { display: grid; grid-template-columns: 1fr 120px 70px; gap: 8px; align-items: center; margin-top: 8px; }
+  .day input, .day button { min-height: 40px; padding: 8px 10px; }
+  code { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; font-size: 12px; word-break: break-all; }
+  ol { padding-left: 20px; margin: 8px 0; } li { margin: 6px 0; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div id="demoBanner" class="banner hidden">Demo mode: sample data, saved on this device only. Join code: <b>demo</b></div>
+
+  <!-- Join screen -->
+  <section id="joinView" class="hidden">
+    <h1>Step Tracker</h1>
+    <p class="dim">Enter the group's join code and your name. If you joined before, type the same name.</p>
+    <div class="card">
+      <label for="joinCode">Join code</label>
+      <input id="joinCode" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <label for="joinName">Your name</label>
+      <input id="joinName" maxlength="20" autocomplete="off">
+      <p id="joinErr" class="bad small"></p>
+      <button id="joinBtn" style="width:100%">Join</button>
+    </div>
+  </section>
+
+  <!-- Main screen -->
+  <section id="boardView" class="hidden">
+    <div class="row">
+      <div class="grow">
+        <h1 id="compName">Step Tracker</h1>
+        <div id="compInfo" class="dim small"></div>
+      </div>
+      <button id="refreshBtn" class="ghost" aria-label="Refresh">↻</button>
+    </div>
+    <div id="compPickWrap" class="hidden" style="margin-top:8px">
+      <select id="compPick" aria-label="Competition"></select>
+    </div>
+
+    <div class="card">
+      <h2>Your steps today</h2>
+      <div class="row">
+        <div class="grow"><div id="myToday" class="big">0</div><div id="mySync" class="dim small"></div></div>
+        <a id="syncBtn" class="ghost" href="#">Sync now</a>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <input id="todayInput" class="grow" type="number" inputmode="numeric" min="0" max="200000" placeholder="Type today's total">
+        <button id="todaySave">Save</button>
+      </div>
+      <p id="saveMsg" class="small dim" style="margin:6px 0 0"></p>
+    </div>
+
+    <div class="card">
+      <h2 id="boardTitle">Leaderboard</h2>
+      <div id="board"></div>
+    </div>
+
+    <div class="card">
+      <details id="pastDays">
+        <summary>Fix a past day</summary>
+        <p class="dim small">Your last 7 days. Saving here replaces that day's number.</p>
+        <div id="pastList"></div>
+      </details>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>Automatic sync setup</summary>
+        <p class="dim small">The iPhone Shortcut reads your steps from Health and sends them here. Your values for it:</p>
+        <p class="small">Name: <code id="scName"></code><br>Join code: <code id="scCode"></code><br>Address: <code id="scUrl"></code></p>
+        <ol class="small">
+          <li>Open the Shortcut link the organiser sent you, tap <b>Add Shortcut</b>, and type your name exactly as shown above.</li>
+          <li>Run it once and allow access to Health and to the address above.</li>
+          <li>In the Shortcuts app: <b>Automation</b> → <b>+</b> → <b>Time of Day</b> → pick a time → <b>Run Immediately</b> → choose the Shortcut.</li>
+          <li>Repeat step 3 for a few times a day, for example 09:00, 13:00, 18:00 and 22:00. The first run after midnight also locks in yesterday's full count.</li>
+        </ol>
+      </details>
+    </div>
+
+    <div class="card">
+      <details id="adminBox">
+        <summary>Organiser</summary>
+        <label for="adminCode">Admin code</label>
+        <input id="adminCode" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <h2 style="margin-top:16px">New competition</h2>
+        <div class="row">
+          <button id="presetThis" class="ghost grow">This month</button>
+          <button id="presetNext" class="ghost grow">Next month</button>
+        </div>
+        <label for="cName">Name</label><input id="cName" maxlength="40">
+        <div class="row">
+          <div class="grow"><label for="cStart">First day</label><input id="cStart" type="date"></div>
+          <div class="grow"><label for="cEnd">Last day</label><input id="cEnd" type="date"></div>
+        </div>
+        <p id="adminMsg" class="small dim"></p>
+        <button id="cSave" style="width:100%">Create competition</button>
+        <h2 style="margin-top:18px">Competitions</h2>
+        <div id="compList" class="small"></div>
+        <h2 style="margin-top:18px">People</h2>
+        <div id="peopleList" class="small"></div>
+      </details>
+    </div>
+
+    <p class="small dim" style="text-align:center">Signed in as <b id="whoami"></b> · <button id="switchBtn" class="link">switch person</button></p>
+  </section>
+</main>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  "use strict";
+  var cfg = window.STEP_CONFIG || {};
+  var LIVE = !!(cfg.supabaseUrl && cfg.supabaseKey);
+  var $ = function (id) { return document.getElementById(id); };
+  var store = {
+    get: function (k) { try { return localStorage.getItem("steps." + k) || ""; } catch (e) { return ""; } },
+    set: function (k, v) { try { localStorage.setItem("steps." + k, v); } catch (e) {} },
+    del: function (k) { try { localStorage.removeItem("steps." + k); } catch (e) {} }
+  };
+
+  // ---------- dates (always the phone's local calendar day) ----------
+  function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function parse(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function addDays(d, n) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); return x; }
+  function today() { return iso(new Date()); }
+  function daysBetween(a, b) { return Math.round((parse(b) - parse(a)) / 86400000); }
+  function nice(s) { return parse(s).toLocaleDateString(undefined, { day: "numeric", month: "short" }); }
+  function fmt(n) { return Number(n || 0).toLocaleString(); }
+  function ago(ts) {
+    var m = Math.max(0, Math.round((Date.now() - new Date(ts).getTime()) / 60000));
+    if (m < 1) return "just now"; if (m < 60) return m + " min ago";
+    var h = Math.round(m / 60); if (h < 24) return h + " h ago";
+    return Math.round(h / 24) + " d ago";
+  }
+
+  // ---------- demo backend (used until config.js is filled in) ----------
+  var demo = (function () {
+    function load() {
+      var raw = store.get("demo");
+      if (raw) { try { return JSON.parse(raw); } catch (e) {} }
+      var now = new Date(), first = new Date(now.getFullYear(), now.getMonth(), 1), last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      var s = { players: [], competitions: [{ id: "c1", name: now.toLocaleDateString(undefined, { month: "long", year: "numeric" }), start: iso(first), end: iso(last) }], steps: [] };
+      ["Alex", "Sam", "Jordan", "Riley"].forEach(function (n, i) {
+        s.players.push({ id: "p" + i, name: n });
+        for (var d = new Date(first); d <= now; d = addDays(d, 1)) {
+          s.steps.push({ p: "p" + i, d: iso(d), s: 4000 + ((i * 2971 + d.getDate() * 1873) % 9000), u: new Date().toISOString() });
+        }
+      });
+      return s;
+    }
+    var s = load();
+    function save() { store.set("demo", JSON.stringify(s)); }
+    function need(code) { if (code !== "demo") throw new Error("bad_code"); }
+    function needAdmin(code) { if (code !== "demo") throw new Error("bad_admin_code"); }
+    function who(name) { return s.players.filter(function (p) { return p.name.toLowerCase() === String(name).trim().toLowerCase(); })[0]; }
+    return {
+      get_board: function (a) { need(a.p_code); return JSON.parse(JSON.stringify(s)); },
+      join_player: function (a) {
+        need(a.p_code); var n = String(a.p_name).trim(); if (!n || n.length > 20) throw new Error("bad_name");
+        var p = who(n); if (!p) { p = { id: "p" + Date.now(), name: n }; s.players.push(p); save(); } return p.id;
+      },
+      log_steps: function (a) {
+        need(a.p_code); var p = who(a.p_name); if (!p) throw new Error("unknown_player");
+        var v = Math.round(a.p_steps); if (!(v >= 0 && v <= 200000)) throw new Error("bad_steps");
+        var r = s.steps.filter(function (x) { return x.p === p.id && x.d === a.p_day; })[0];
+        if (!r) { r = { p: p.id, d: a.p_day, s: 0 }; s.steps.push(r); }
+        r.s = a.p_replace ? v : Math.max(r.s, v); r.u = new Date().toISOString(); save(); return { day: a.p_day, steps: r.s };
+      },
+      save_competition: function (a) {
+        needAdmin(a.p_admin); if (!String(a.p_name).trim() || a.p_end < a.p_start) throw new Error("bad_competition");
+        var c = { id: "c" + Date.now(), name: a.p_name.trim(), start: a.p_start, end: a.p_end }; s.competitions.push(c); save(); return c.id;
+      },
+      delete_competition: function (a) { needAdmin(a.p_admin); s.competitions = s.competitions.filter(function (c) { return c.id !== a.p_id; }); save(); },
+      remove_player: function (a) {
+        needAdmin(a.p_admin); s.players = s.players.filter(function (p) { return p.id !== a.p_id; });
+        s.steps = s.steps.filter(function (x) { return x.p !== a.p_id; }); save();
+      }
+    };
+  })();
+
+  var ERR = {
+    bad_code: "That join code is not right.", bad_admin_code: "That admin code is not right.", bad_name: "Names need 1 to 20 characters.",
+    unknown_player: "That name is not in the group.", bad_steps: "Steps must be between 0 and 200,000.", bad_day: "That day is too far away.",
+    bad_competition: "Check the name and dates: the last day can't be before the first.", group_full: "The group is full (20 people)."
+  };
+  function msg(e) { return ERR[e && e.message] || "Could not reach the tracker. Check your connection and try again."; }
+
+  async function rpc(fn, args) {
+    if (!LIVE) { return demo[fn](args); }
+    var h = { "apikey": cfg.supabaseKey, "Content-Type": "application/json" };
+    if (cfg.supabaseKey.indexOf("eyJ") === 0) h.Authorization = "Bearer " + cfg.supabaseKey;
+    var r = await fetch(cfg.supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/" + fn, { method: "POST", headers: h, body: JSON.stringify(args) });
+    var t = await r.text(), j = null;
+    try { j = t ? JSON.parse(t) : null; } catch (e) {}
+    if (!r.ok) throw new Error((j && j.message) || ("http_" + r.status));
+    return j;
+  }
+
+  // ---------- state ----------
+  var data = null, pickedComp = "", busy = false;
+  var me = function () { return store.get("name"); };
+  var code = function () { return store.get("code"); };
+
+  function show(view) { $("joinView").classList.toggle("hidden", view !== "join"); $("boardView").classList.toggle("hidden", view !== "board"); }
+
+  function currentComp() {
+    var cs = data.competitions, t = today();
+    if (pickedComp) { var p = cs.filter(function (c) { return c.id === pickedComp; })[0]; if (p) return p; }
+    var active = cs.filter(function (c) { return c.start <= t && t <= c.end; });
+    if (active.length) return active[active.length - 1];
+    var future = cs.filter(function (c) { return c.start > t; });
+    if (future.length) return future[0];
+    return cs.length ? cs[cs.length - 1] : null;
+  }
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  function render() {
+    if (!data) return;
+    var t = today(), comp = currentComp();
+    var mine = data.players.filter(function (p) { return p.name.toLowerCase() === me().toLowerCase(); })[0];
+    $("whoami").textContent = me();
+
+    // header
+    var pick = $("compPick"); pick.textContent = "";
+    data.competitions.forEach(function (c) { var o = el("option", "", c.name + " (" + nice(c.start) + " to " + nice(c.end) + ")"); o.value = c.id; pick.appendChild(o); });
+    $("compPickWrap").classList.toggle("hidden", data.competitions.length < 2);
+    if (comp) {
+      pick.value = comp.id;
+      $("compName").textContent = comp.name;
+      var len = daysBetween(comp.start, comp.end) + 1, info;
+      if (t < comp.start) { var n = daysBetween(t, comp.start); info = "Starts in " + n + (n === 1 ? " day" : " days"); }
+      else if (t > comp.end) info = "Finished";
+      else { var left = daysBetween(t, comp.end); info = "Day " + (daysBetween(comp.start, t) + 1) + " of " + len + " · " + (left === 0 ? "last day" : left + (left === 1 ? " day left" : " days left")); }
+      $("compInfo").textContent = nice(comp.start) + " to " + nice(comp.end) + " · " + info;
+    } else {
+      $("compName").textContent = "Step Tracker";
+      $("compInfo").textContent = "No competition yet. The organiser can create one below.";
+    }
+
+    // my today
+    var todayRow = mine && data.steps.filter(function (s) { return s.p === mine.id && s.d === t; })[0];
+    $("myToday").textContent = fmt(todayRow ? todayRow.s : 0);
+    $("mySync").textContent = todayRow ? "Updated " + ago(todayRow.u) : "Nothing logged yet today";
+
+    // leaderboard
+    var rows = data.players.map(function (p) {
+      var total = 0, td = 0, last = null;
+      data.steps.forEach(function (s) {
+        if (s.p !== p.id) return;
+        if (s.d === t) td = s.s;
+        if (comp && s.d >= comp.start && s.d <= comp.end) { total += s.s; if (!last || s.u > last) last = s.u; }
+      });
+      return { p: p, total: total, today: td, last: last };
+    }).sort(function (a, b) { return b.total - a.total || a.p.name.localeCompare(b.p.name); });
+    var top = rows.length ? rows[0].total : 0;
+    var finished = comp && t > comp.end, running = comp && t >= comp.start && t <= comp.end;
+    $("boardTitle").textContent = finished ? "Final standings" : "Leaderboard";
+    var board = $("board"); board.textContent = "";
+    if (!rows.length) board.appendChild(el("p", "dim small", "Nobody has joined yet."));
+    rows.forEach(function (r) {
+      var rank = 1 + rows.filter(function (o) { return o.total > r.total; }).length;
+      var row = el("div", "player r" + rank + (mine && r.p.id === mine.id ? " me" : ""));
+      row.appendChild(el("div", "rank", rank + (["st", "nd", "rd"][rank - 1] || "th")));
+      row.appendChild(el("div", "name", r.p.name));
+      row.appendChild(el("div", "total", fmt(r.total)));
+      var bar = el("div", "bar"), fill = el("i"); fill.style.width = (top ? Math.max(2, Math.round(r.total / top * 100)) : 0) + "%"; bar.appendChild(fill); row.appendChild(bar);
+      var sub = el("div", "sub");
+      sub.appendChild(el("span", "", running ? "Today " + fmt(r.today) : (rank > 1 && top ? fmt(top - r.total) + " behind" : "")));
+      sub.appendChild(el("span", "", running ? (rank > 1 ? fmt(top - r.total) + " behind" : (r.last ? "synced " + ago(r.last) : "")) : ""));
+      row.appendChild(sub);
+      board.appendChild(row);
+    });
+
+    // past days
+    var list = $("pastList"); list.textContent = "";
+    for (var i = 1; i <= 7; i++) {
+      (function (d) {
+        var cur = mine && data.steps.filter(function (s) { return s.p === mine.id && s.d === d; })[0];
+        var line = el("div", "day");
+        line.appendChild(el("span", "", parse(d).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })));
+        var inp = el("input"); inp.type = "number"; inp.inputMode = "numeric"; inp.min = 0; inp.value = cur ? cur.s : ""; inp.setAttribute("aria-label", "Steps on " + d);
+        var b = el("button", "ghost", "Save");
+        b.onclick = function () { saveDay(d, inp.value, b); };
+        line.appendChild(inp); line.appendChild(b); list.appendChild(line);
+      })(iso(addDays(new Date(), -i)));
+    }
+
+    // setup values
+    $("scName").textContent = me(); $("scCode").textContent = code();
+    $("scUrl").textContent = LIVE ? cfg.supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/log_steps" : "(set after the database is connected)";
+    $("syncBtn").href = "shortcuts://run-shortcut?name=" + encodeURIComponent(cfg.shortcutName || "Step Sync");
+
+    // organiser lists
+    var cl = $("compList"); cl.textContent = "";
+    if (!data.competitions.length) cl.appendChild(el("p", "dim", "None yet."));
+    data.competitions.forEach(function (c) {
+      var line = el("div", "row"); line.style.marginTop = "6px";
+      line.appendChild(el("span", "grow", c.name + " · " + nice(c.start) + " to " + nice(c.end)));
+      var b = el("button", "link", "delete");
+      b.onclick = function () { if (confirm("Delete the competition \"" + c.name + "\"? Logged steps are kept.")) admin("delete_competition", { p_id: c.id }); };
+      line.appendChild(b); cl.appendChild(line);
+    });
+    var pl = $("peopleList"); pl.textContent = "";
+    data.players.forEach(function (p) {
+      var line = el("div", "row"); line.style.marginTop = "6px";
+      line.appendChild(el("span", "grow", p.name));
+      var b = el("button", "link", "remove");
+      b.onclick = function () { if (confirm("Remove " + p.name + " and all of their steps? This cannot be undone.")) admin("remove_player", { p_id: p.id }); };
+      line.appendChild(b); pl.appendChild(line);
+    });
+  }
+
+  async function refresh(quiet) {
+    if (busy || !code() || !me()) return;
+    busy = true;
+    try { data = await rpc("get_board", { p_code: code() }); show("board"); render(); }
+    catch (e) {
+      if (e.message === "bad_code") { store.del("code"); show("join"); $("joinErr").textContent = msg(e); }
+      else if (!quiet || !data) { show(data ? "board" : "join"); (data ? $("saveMsg") : $("joinErr")).textContent = msg(e); }
+    }
+    busy = false;
+  }
+
+  async function saveDay(day, value, btn) {
+    var v = Number(value), out = $("saveMsg");
+    if (value === "" || !isFinite(v) || v < 0 || v > 200000) { out.className = "small bad"; out.textContent = ERR.bad_steps; return; }
+    btn.disabled = true;
+    try {
+      await rpc("log_steps", { p_code: code(), p_name: me(), p_day: day, p_steps: Math.round(v), p_replace: true });
+      out.className = "small dim"; out.textContent = "Saved " + fmt(Math.round(v)) + " for " + (day === today() ? "today" : nice(day)) + ".";
+      $("todayInput").value = "";
+      await refresh();
+    } catch (e) { out.className = "small bad"; out.textContent = msg(e); }
+    btn.disabled = false;
+  }
+
+  async function admin(fn, args) {
+    var out = $("adminMsg"), ac = $("adminCode").value.trim();
+    if (!ac) { out.className = "small bad"; out.textContent = "Enter the admin code first."; return; }
+    args.p_admin = ac;
+    try { await rpc(fn, args); store.set("admin", ac); out.className = "small dim"; out.textContent = "Done."; pickedComp = ""; await refresh(); }
+    catch (e) { out.className = "small bad"; out.textContent = msg(e); }
+  }
+
+  function preset(offset) {
+    var n = new Date(), first = new Date(n.getFullYear(), n.getMonth() + offset, 1), last = new Date(n.getFullYear(), n.getMonth() + offset + 1, 0);
+    $("cName").value = first.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    $("cStart").value = iso(first); $("cEnd").value = iso(last);
+  }
+
+  // ---------- wiring ----------
+  $("demoBanner").classList.toggle("hidden", LIVE);
+  $("joinBtn").onclick = async function () {
+    var c = $("joinCode").value.trim(), n = $("joinName").value.trim(), err = $("joinErr");
+    if (!c || !n) { err.textContent = "Enter both the join code and your name."; return; }
+    this.disabled = true; err.textContent = "";
+    try { await rpc("join_player", { p_code: c, p_name: n }); store.set("code", c); store.set("name", n); await refresh(); }
+    catch (e) { err.textContent = msg(e); }
+    this.disabled = false;
+  };
+  $("todaySave").onclick = function () { saveDay(today(), $("todayInput").value, this); };
+  $("refreshBtn").onclick = function () { refresh(); };
+  $("compPick").onchange = function () { pickedComp = this.value; render(); };
+  $("switchBtn").onclick = function () { store.del("name"); data = null; $("joinCode").value = code(); show("join"); };
+  $("presetThis").onclick = function () { preset(0); };
+  $("presetNext").onclick = function () { preset(1); };
+  $("cSave").onclick = function () {
+    var s = $("cStart").value, e = $("cEnd").value, n = $("cName").value.trim();
+    if (!n || !s || !e || e < s) { $("adminMsg").className = "small bad"; $("adminMsg").textContent = ERR.bad_competition; return; }
+    admin("save_competition", { p_id: null, p_name: n, p_start: s, p_end: e });
+  };
+  $("adminCode").value = store.get("admin");
+  preset(0);
+
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(true); });
+  setInterval(function () { if (!document.hidden) refresh(true); }, 60000);
+
+  if (code() && me()) refresh(); else { $("joinCode").value = code(); show("join"); }
+})();
+</script>
+</body>
+</html>
