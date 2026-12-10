@@ -104,11 +104,11 @@
     </div>
 
     <div class="card">
-      <h2 id="boardTitle">Leaderboard</h2>
+      <div class="row"><h2 id="boardTitle" class="grow">Leaderboard</h2><h2>Total steps</h2></div>
       <div id="board"></div>
     </div>
 
-    <div class="card">
+    <div class="card orgOnly hidden">
       <details id="pastDays">
         <summary>Fix a past day</summary>
         <p class="dim small">Your last 7 days. Saving here replaces that day's number.</p>
@@ -116,7 +116,7 @@
       </details>
     </div>
 
-    <div class="card">
+    <div class="card orgOnly hidden">
       <details>
         <summary>Automatic sync setup</summary>
         <p class="dim small">The iPhone Shortcut reads your steps from Health and sends them here. Your values for it:</p>
@@ -130,7 +130,7 @@
       </details>
     </div>
 
-    <div class="card">
+    <div class="card orgOnly hidden">
       <details id="adminBox">
         <summary>Organiser</summary>
         <label for="adminCode">Admin code</label>
@@ -392,7 +392,7 @@
     var out = $("adminMsg"), ac = $("adminCode").value.trim();
     if (!ac) { out.className = "small bad"; out.textContent = "Enter the admin code first."; return; }
     args.p_admin = ac;
-    try { await rpc(fn, args); store.set("admin", ac); out.className = "small dim"; out.textContent = "Done."; pickedComp = ""; await refresh(); }
+    try { await rpc(fn, args); store.set("admin", ac); applyOrg(); out.className = "small dim"; out.textContent = "Done."; pickedComp = ""; await refresh(); }
     catch (e) { out.className = "small bad"; out.textContent = msg(e); }
   }
 
@@ -404,6 +404,13 @@
 
   // ---------- wiring ----------
   $("demoBanner").classList.toggle("hidden", LIVE);
+  // The organiser sections show only on a device that has saved the admin code, or when the link ends in #organiser.
+  function applyOrg() {
+    var on = !!store.get("admin") || location.hash === "#organiser";
+    document.querySelectorAll(".orgOnly").forEach(function (n) { n.classList.toggle("hidden", !on); });
+  }
+  applyOrg();
+  window.addEventListener("hashchange", applyOrg);
   $("joinBtn").onclick = async function () {
     var c = $("joinCode").value.trim(), n = $("joinName").value.trim(), err = $("joinErr");
     if (!c || !n) { err.textContent = "Enter both the join code and your name."; return; }
