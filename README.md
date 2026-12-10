@@ -49,17 +49,21 @@ versions.
    - Start Date **is in the last 3 days**
    - Group By: **Day**
 3. **Repeat with Each** item in *Health Samples*:
-   1. **Format Date**: *Repeat Item* → **Start Date**, Date Format **Custom**, format string `yyyy-MM-dd`.
-   2. **Get Contents of URL**
-      - URL: `https://<your-project>.supabase.co/rest/v1/rpc/log_steps`
+   1. **Get Contents of URL** (inside the repeat, above End Repeat)
+      - URL: `https://<your-project>.supabase.co/rest/v1/rpc/log_steps` (plain text, no variables)
       - Method: **POST**
       - Headers: `apikey` = your anon / publishable key
       - Request Body: **JSON**
-        - `p_code` (Text) = the join code
+        - `p_code` (Text) = the join code, exact capitals
         - `p_name` (Text) = the *Text* from step 1
-        - `p_day` (Text) = *Formatted Date*
-        - `p_steps` (Number) = *Repeat Item* → **Value**
+        - `p_day` (Text) = *Repeat Item*; tap the pill, pick **Start Date**, Date Format **Custom**,
+          format `yyyy-MM-dd`
+        - `p_steps` (Text) = *Repeat Item*; tap the pill, pick **Value**. Use type Text: a Number
+          field does not offer Repeat Item.
 4. **End Repeat**
+
+Both `p_day` and `p_steps` must show as pills with the repeat icon. Typed letters, or the whole
+*Health Samples* list, send the wrong thing.
 
 Optional last action: **Open URLs** with the tracker link, so "Sync now" brings you back to the page.
 
