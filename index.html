@@ -152,7 +152,6 @@
       <div class="row">
         <div id="ring" class="ring" role="img" aria-label="Progress to the daily goal"><span id="ringPct">0%</span></div>
         <div class="grow"><div id="myToday" class="big">0</div><div id="mySync" class="dim small"></div></div>
-        <a id="syncBtn" class="ghost" href="#">Sync now</a>
       </div>
       <p id="chase" class="small" style="margin:8px 0 0"></p>
       <p id="pace" class="small dim" style="margin:2px 0 0"></p>
@@ -620,7 +619,7 @@
     // my today
     var todayRow = mine && data.steps.filter(function (s) { return s.p === mine.id && s.d === t; })[0];
     countTo($("myToday"), todayRow ? todayRow.s : 0);
-    $("mySync").textContent = todayRow ? "Updated " + ago(todayRow.u) : "Nothing logged yet today";
+    $("mySync").textContent = todayRow ? "Updated " + ago(todayRow.u) : "Nothing logged yet today. Open the tracker from the Step Sync icon to sync.";
     var ringP = Math.min(100, Math.floor((todayRow ? todayRow.s : 0) / GOAL * 100));
     $("ring").style.setProperty("--p", ringP); $("ringPct").textContent = ringP >= 100 ? "\u2713" : ringP + "%";
     $("ring").title = "Daily goal: " + fmt(GOAL) + " steps";
@@ -900,7 +899,6 @@
     // setup values
     $("scName").textContent = me(); $("scCode").textContent = code();
     $("scUrl").textContent = LIVE ? cfg.supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/log_steps" : "(set after the database is connected)";
-    $("syncBtn").href = "shortcuts://run-shortcut?name=" + encodeURIComponent(cfg.shortcutName || "Step Sync");
 
     // organiser lists
     var cl = $("compList"); cl.textContent = "";

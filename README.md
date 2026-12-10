@@ -44,8 +44,7 @@ On each iPhone: open the link in Safari → **Share** → **Add to Home Screen**
 
 ## 4. The Shortcut (build once, share the link)
 
-Build this in the Shortcuts app on one iPhone and name it **Step Sync** (the page's "Sync now"
-button runs a Shortcut with exactly that name). Action names can differ slightly between iOS
+Build this in the Shortcuts app on one iPhone and name it **Step Sync**. Action names can differ slightly between iOS
 versions.
 
 1. **Text**: your name, exactly as on the tracker.
@@ -70,7 +69,12 @@ versions.
 Both `p_day` and `p_steps` must show as pills with the repeat icon. Typed letters, or the whole
 *Health Samples* list, send the wrong thing.
 
-Optional last action: **Open URLs** with the tracker link, so "Sync now" brings you back to the page.
+Last action, after End Repeat: **Open URLs** with the tracker link. If the Shortcut has a
+**Stop and Output** action, delete it, or Open URLs never runs.
+
+Then in the Shortcut's details choose **Add to Home Screen**. That icon is how everyone opens the
+tracker: one tap sends the latest steps and then shows the leaderboard. The page opens in Safari, so
+each person joins there once with the join code and their name.
 
 Check after the first run: the number on the tracker for today should match the Health app. If it
 is higher (this can happen when an Apple Watch and the iPhone both count), add a **Source** filter
