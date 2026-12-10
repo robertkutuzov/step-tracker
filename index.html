@@ -118,12 +118,12 @@
 </head>
 <body>
 <main>
-  <div id="demoBanner" class="banner hidden">Demo mode: sample data, saved on this device only. Join code: <b>demo</b></div>
+  <div id="demoBanner" class="banner hidden">Demo data. Join code: <b>demo</b></div>
 
   <!-- Join screen -->
   <section id="joinView" class="hidden">
     <h1>Step Tracker</h1>
-    <p class="dim">Enter the group's join code and your name. If you joined before, type the same name.</p>
+    <p class="dim">Joined before? Use the same name.</p>
     <div class="card">
       <label for="joinCode">Join code</label>
       <input id="joinCode" autocomplete="off" autocapitalize="none" spellcheck="false">
@@ -149,12 +149,12 @@
     </div>
 
     <div id="recapCard" class="card hidden">
-      <div class="row"><h2 class="grow">Yesterday's recap</h2><button id="recapClose" class="link">dismiss</button></div>
+      <div class="row"><h2 class="grow">Yesterday</h2><button id="recapClose" class="link" aria-label="Dismiss" style="text-decoration:none;font-size:18px;padding:0 4px">✕</button></div>
       <div id="recap"></div>
     </div>
 
     <div class="card">
-      <h2>Your steps today</h2>
+      <h2>Today</h2>
       <div class="row">
         <div id="ring" class="ring" role="img" aria-label="Progress to the daily goal"><span id="ringPct">0%</span></div>
         <div class="grow"><div id="myToday" class="big">0</div><div id="mySync" class="dim small"></div></div>
@@ -163,7 +163,7 @@
       <p id="chase" class="small" style="margin:8px 0 0"></p>
       <p id="pace" class="small dim" style="margin:2px 0 0"></p>
       <div class="row orgOnly hidden" style="margin-top:10px">
-        <input id="todayInput" class="grow" type="number" inputmode="numeric" min="0" max="200000" placeholder="Type today's total">
+        <input id="todayInput" class="grow" type="number" inputmode="numeric" min="0" max="200000" placeholder="Today's total">
         <button id="todaySave">Save</button>
       </div>
       <p id="saveMsg" class="small dim" style="margin:6px 0 0"></p>
@@ -179,13 +179,13 @@
       <div class="row"><h2 id="boardTitle" class="grow">Leaderboard</h2><h2 id="boardUnit">Total steps</h2></div>
       <div id="viewTabs" class="seg hidden"><button data-v="all">Overall</button><button data-v="week">This week</button></div>
       <div id="board"></div>
-      <p id="tapHint" class="small dim hidden" style="margin:8px 0 0">Tap a name to react. Tap your own to pick your emoji and colour.</p>
+      <p id="tapHint" class="small dim hidden" style="margin:8px 0 0">Tap a name for more.</p>
       <p id="boardMsg" class="small bad" style="margin:4px 0 0"></p>
     </div>
 
     <div id="duelCard" class="card hidden">
       <h2>Daily duel</h2>
-      <p class="dim small" style="margin:0 0 4px">New random pairs every day. Out-walk your opponent today to win the duel.</p>
+      <p class="dim small" style="margin:0 0 4px">New pairs daily. Most steps wins.</p>
       <div id="duels"></div>
       <div id="duelRec"></div>
     </div>
@@ -215,22 +215,15 @@
     <div class="card orgOnly hidden">
       <details id="pastDays">
         <summary>Fix a past day</summary>
-        <p class="dim small">Your last 7 days. Saving here replaces that day's number.</p>
+        <p class="dim small">Saving replaces that day's number.</p>
         <div id="pastList"></div>
       </details>
     </div>
 
     <div class="card orgOnly hidden">
       <details>
-        <summary>Automatic sync setup</summary>
-        <p class="dim small">The iPhone Shortcut reads your steps from Health and sends them here. Your values for it:</p>
-        <p class="small">Name: <code id="scName"></code><br>Join code: <code id="scCode"></code><br>Address: <code id="scUrl"></code></p>
-        <ol class="small">
-          <li>Open the Shortcut link the organiser sent you, tap <b>Add Shortcut</b>, and type your name exactly as shown above.</li>
-          <li>Run it once and allow access to Health and to the address above.</li>
-          <li>In the Shortcuts app: <b>Automation</b> → <b>+</b> → <b>Time of Day</b> → pick a time → <b>Run Immediately</b> → choose the Shortcut.</li>
-          <li>Repeat step 3 for a few times a day, for example 09:00, 13:00, 18:00 and 22:00. The first run after midnight also locks in yesterday's full count.</li>
-        </ol>
+        <summary>Shortcut values</summary>
+                <p class="small">Name: <code id="scName"></code><br>Join code: <code id="scCode"></code><br>Address: <code id="scUrl"></code></p>
       </details>
     </div>
 
@@ -255,9 +248,8 @@
         <div id="compList" class="small"></div>
         <h2 style="margin-top:18px">People</h2>
         <div id="peopleList" class="small"></div>
-        <h2 style="margin-top:18px">Enter steps for a person</h2>
-        <p class="dim small" style="margin:0">Replaces that person's number for the day.</p>
-        <label for="fixWho">Person</label><select id="fixWho"></select>
+        <h2 style="margin-top:18px">Set someone's steps</h2>
+                <label for="fixWho">Person</label><select id="fixWho"></select>
         <div class="row">
           <div class="grow"><label for="fixDay">Day</label><input id="fixDay" type="date"></div>
           <div class="grow"><label for="fixSteps">Steps</label><input id="fixSteps" type="number" inputmode="numeric" min="0" max="200000"></div>
@@ -412,13 +404,13 @@
     var self = p.id === mine.id, body = el("div", "trayBody"), tr = trophyText(shelf[p.id]);
     if (self) {
       var look = function (e, c) { act("set_look", { p_code: code(), p_name: me(), p_emoji: e, p_color: c }); };
-      tray.appendChild(el("div", "lbl", "Your emoji"));
+      tray.appendChild(el("div", "lbl", "Emoji"));
       AVATARS.forEach(function (a) { btn("", a, p.emoji === a, function () { look(a, p.color || ""); }); });
       btn("txt", "None", !p.emoji, function () { look("", p.color || ""); });
-      tray.appendChild(el("div", "lbl", "Your colour"));
+      tray.appendChild(el("div", "lbl", "Colour"));
       COLORS.forEach(function (c) { var b = btn("sw", "", p.color === c, function () { look(p.emoji || "", c); }); b.style.background = c; b.setAttribute("aria-label", "Colour " + c); });
       if (data.v >= 4) {
-        tray.appendChild(el("div", "lbl", "Your photo (shown in place of the emoji)"));
+        tray.appendChild(el("div", "lbl", "Photo"));
         var fi = el("input"); fi.type = "file"; fi.accept = "image/*"; fi.style.display = "none";
         fi.onchange = function () { if (fi.files && fi.files[0]) pickPhoto(fi.files[0]); };
         tray.appendChild(fi);
@@ -427,7 +419,7 @@
       }
     } else {
       var cur = (data.reactions || []).filter(function (x) { return x.from === mine.id && x.to === p.id && x.d === day; })[0];
-      tray.appendChild(el("div", "lbl", "React to " + p.name + "'s day"));
+      tray.appendChild(el("div", "lbl", "React"));
       REACTIONS.forEach(function (e) { btn("", e, cur && cur.e === e, function () { act("react", { p_code: code(), p_name: me(), p_to: p.id, p_day: day, p_emoji: cur && cur.e === e ? "" : e }); }); });
       if (tb) {
         var f = tb.facts(p.id), fm = tb.facts(mine.id), mx = Math.max(f.best, fm.best), ch = el("div", "chart duo"), theirs = 0, yours = 0;
@@ -440,15 +432,15 @@
             if (x[1] === "a" && !fut && okColor(p.color)) i.style.background = p.color; ch.appendChild(i);
           });
         });
-        body.appendChild(el("div", "lbl", p.name + " (colour) against you (grey), day by day"));
+        body.appendChild(el("div", "lbl", p.name + " vs you (grey)"));
         body.appendChild(ch);
-        body.appendChild(kv("Head to head, days won", p.name + " " + theirs + " \u00B7 you " + yours));
-        body.appendChild(kv("Best day", f.best ? fmt(f.best) + " on " + nice(f.bestDay) : "none yet"));
-        body.appendChild(kv("Streak (" + fmt(GOAL) + "+ a day)", f.current + (f.current === 1 ? " day" : " days") + " \u00B7 best " + f.longest));
-        body.appendChild(kv("Daily average", fmt(Math.round(f.total / Math.max(1, elapsed)))));
+        body.appendChild(kv("Head to head", p.name + " " + theirs + " \u00B7 you " + yours));
+        body.appendChild(kv("Best day", f.best ? fmt(f.best) + " \u00B7 " + nice(f.bestDay) : "\u2013"));
+        body.appendChild(kv("Streak", f.current + (f.current === 1 ? " day" : " days") + " \u00B7 best " + f.longest));
+        body.appendChild(kv("Average", fmt(Math.round(f.total / Math.max(1, elapsed)))));
       }
       var rc = records(p.id);
-      if (rc.day) body.appendChild(kv("All-time best day", fmt(rc.day) + " on " + nice(rc.dayOn)));
+      if (rc.day) body.appendChild(kv("Record day", fmt(rc.day) + " \u00B7 " + nice(rc.dayOn)));
     }
     if (tr) body.appendChild(kv("Trophies", tr));
     if (body.children.length) tray.appendChild(body);
@@ -611,19 +603,19 @@
 
     // header
     var pick = $("compPick"); pick.textContent = "";
-    data.competitions.forEach(function (c) { var o = el("option", "", c.name + " (" + nice(c.start) + " to " + nice(c.end) + ")"); o.value = c.id; pick.appendChild(o); });
+    data.competitions.forEach(function (c) { var o = el("option", "", c.name); o.value = c.id; pick.appendChild(o); });
     $("compPickWrap").classList.toggle("hidden", data.competitions.length < 2);
     if (comp) {
       pick.value = comp.id;
       $("compName").textContent = comp.name;
       var len = daysBetween(comp.start, comp.end) + 1, info;
-      if (t < comp.start) { var n = daysBetween(t, comp.start); info = "Starts in " + n + (n === 1 ? " day" : " days"); }
-      else if (t > comp.end) info = "Finished";
+      if (t < comp.start) { var n = daysBetween(t, comp.start); info = "Starts " + nice(comp.start) + " \u00B7 in " + n + (n === 1 ? " day" : " days"); }
+      else if (t > comp.end) info = "Finished " + nice(comp.end);
       else { var left = daysBetween(t, comp.end); info = "Day " + (daysBetween(comp.start, t) + 1) + " of " + len + " · " + (left === 0 ? "last day" : left + (left === 1 ? " day left" : " days left")); }
-      $("compInfo").textContent = nice(comp.start) + " to " + nice(comp.end) + " · " + info;
+      $("compInfo").textContent = info;
     } else {
       $("compName").textContent = "Step Tracker";
-      $("compInfo").textContent = "No competition yet. The organiser can create one below.";
+      $("compInfo").textContent = "No competition yet.";
     }
 
     $("stakes").textContent = comp && comp.stakes ? "\uD83C\uDFB2 Loser owes " + comp.stakes : "";
@@ -631,7 +623,7 @@
     // my today
     var todayRow = mine && data.steps.filter(function (s) { return s.p === mine.id && s.d === t; })[0];
     countTo($("myToday"), todayRow ? todayRow.s : 0);
-    $("mySync").textContent = todayRow ? "Updated " + ago(todayRow.u) : "Nothing logged yet today";
+    $("mySync").textContent = todayRow ? "Synced " + ago(todayRow.u) : "No sync yet today";
     var ringP = Math.min(100, Math.floor((todayRow ? todayRow.s : 0) / GOAL * 100));
     $("ring").style.setProperty("--p", ringP); $("ringPct").textContent = ringP >= 100 ? "\u2713" : ringP + "%";
     $("ring").title = "Daily goal: " + fmt(GOAL) + " steps";
@@ -703,8 +695,8 @@
       row.appendChild(sub);
       if (canProject && r.hasProj) {
         var pl = el("div", "sub");
-        pl.appendChild(el("span", "", "On pace for " + fmt(r.proj)));
-        pl.appendChild(el("span", "", r.projRank !== rank ? "heading for " + ord(r.projRank) : ""));
+        pl.appendChild(el("span", "", "Pace " + fmt(r.proj)));
+        pl.appendChild(el("span", "", r.projRank !== rank ? "\u2192 " + ord(r.projRank) : ""));
         row.appendChild(pl);
       }
       if (social) {
@@ -728,15 +720,15 @@
         var level = rows.filter(function (r) { return r !== my && r.total === my.total; })[0];
         var below = rows.filter(function (r) { return r.total < my.total; })[0];
         var parts = [];
-        if (above) parts.push(fmt(above.total - my.total + 1) + " steps to pass " + above.p.name);
-        else if (!level) parts.push("You're in the lead");
+        if (above) parts.push(fmt(above.total - my.total + 1) + " to pass " + above.p.name);
+        else if (!level) parts.push("In the lead");
         if (level && top > 0) parts.push("Level with " + level.p.name);
-        if (below && below.total > 0) parts.push(below.p.name + " is " + fmt(my.total - below.total) + " behind you");
+        if (below && below.total > 0) parts.push(below.p.name + " " + fmt(my.total - below.total) + " behind");
         chase = parts.join(" \u00B7 ") + (view === "week" && parts.length ? " (this week)" : "");
       }
     }
     $("chase").textContent = chase;
-    $("pace").textContent = my && canProject && my.hasProj ? "At this pace you finish " + (view === "week" ? "the week " : "") + ord(my.projRank) + " with about " + fmt(my.proj) + "." : "";
+    $("pace").textContent = my && canProject && my.hasProj ? "On pace" + (view === "week" ? " this week" : "") + ": " + ord(my.projRank) + ", about " + fmt(my.proj) : "";
 
     // overtakes since this phone last looked
     if (my && running) {
@@ -793,14 +785,14 @@
           var r2 = el("div", "r" + (b > a ? " lead" : ""), nameOfP[pr[1]]); r2.appendChild(el("small", "", fmt(b)));
           line.appendChild(l); line.appendChild(el("div", "vs", "vs")); line.appendChild(r2); duels.appendChild(line);
         });
-        if (dp.bye) duels.appendChild(el("p", "small dim", nameOfP[dp.bye] + " has no opponent today."));
+        if (dp.bye) duels.appendChild(el("p", "small dim", nameOfP[dp.bye] + " sits out today."));
         var rec = {}; data.players.forEach(function (p) { rec[p.id] = { w: 0, l: 0 }; });
         days.forEach(function (d) {
           if (d >= t) return;
           duelPairs(d, firstDay).pairs.forEach(function (pr) { var a = per[pr[0]][d] || 0, b = per[pr[1]][d] || 0; if (a === b) return; rec[a > b ? pr[0] : pr[1]].w++; rec[a > b ? pr[1] : pr[0]].l++; });
         });
         data.players.slice().sort(function (a, b) { return rec[b.id].w - rec[a.id].w || rec[a.id].l - rec[b.id].l; }).forEach(function (p) {
-          if (rec[p.id].w + rec[p.id].l) duelRec.appendChild(kv("\u2694\uFE0F " + p.name, rec[p.id].w + (rec[p.id].w === 1 ? " win" : " wins") + " \u00B7 " + rec[p.id].l + (rec[p.id].l === 1 ? " loss" : " losses")));
+          if (rec[p.id].w + rec[p.id].l) duelRec.appendChild(kv("\u2694\uFE0F " + p.name, rec[p.id].w + "\u2013" + rec[p.id].l));
         });
       }
     }
@@ -811,18 +803,18 @@
     $("teamCard").classList.toggle("hidden", !(started && teamTotal > 0));
     if (started && teamTotal > 0) {
       team.appendChild(el("div", "mid", fmt(teamTotal) + " steps"));
-      team.appendChild(el("div", "dim small", "That is " + dist(teamTotal) + " walked as a group."));
+      team.appendChild(el("div", "dim small", dist(teamTotal)));
       var km = teamTotal * KM_PER_STEP, nextL = LANDMARKS.filter(function (l) { return l[0] > km; })[0], doneL = LANDMARKS.filter(function (l) { return l[0] <= km; }).pop();
-      if (nextL) { var from = doneL ? doneL[0] : 0; team.appendChild(meter((km - from) / (nextL[0] - from) * 100)); team.appendChild(el("div", "small", "Next: " + nextL[1] + " (" + fmt(nextL[0]) + " km), " + fmt(Math.ceil((nextL[0] - km) / KM_PER_STEP)) + " steps to go")); }
-      if (doneL) team.appendChild(el("div", "small dim", "Already further than " + doneL[1] + "."));
-      if (comp.goal > 0) { var pct = Math.floor(teamTotal / comp.goal * 100); team.appendChild(meter(pct)); team.appendChild(el("div", "small", (pct >= 100 ? "Team goal reached: " : "Team goal: " + pct + "% of ") + fmt(comp.goal) + " steps")); }
+      if (nextL) { var from = doneL ? doneL[0] : 0; team.appendChild(meter((km - from) / (nextL[0] - from) * 100)); team.appendChild(el("div", "small", "Next: " + nextL[1] + " \u00B7 " + fmt(Math.ceil((nextL[0] - km) / KM_PER_STEP)) + " to go")); }
+      if (doneL) team.appendChild(el("div", "small dim", "Passed: " + doneL[1]));
+      if (comp.goal > 0) { var pct = Math.floor(teamTotal / comp.goal * 100); team.appendChild(meter(pct)); team.appendChild(el("div", "small", (pct >= 100 ? "Team goal reached: " : "Team goal: " + pct + "% of ") + fmt(comp.goal))); }
     }
 
     // milestones: celebrate once per phone
     if (mine && todayRow && todayRow.s >= 10000 && store.get("m10k") !== t) { store.set("m10k", t); toast("\uD83C\uDF89 10,000 steps today!"); confetti(); }
     if (running && teamTotal > 0) {
       var lmNow = LANDMARKS.filter(function (l) { return l[0] <= teamTotal * KM_PER_STEP; }).length, lmSeen = store.get("lm." + comp.id);
-      if (lmSeen !== "" && lmNow > Number(lmSeen)) { toast("\uD83D\uDDFA\uFE0F Together you've walked further than " + LANDMARKS[lmNow - 1][1] + "!"); confetti(); }
+      if (lmSeen !== "" && lmNow > Number(lmSeen)) { toast("\uD83D\uDDFA\uFE0F Group passed " + LANDMARKS[lmNow - 1][1] + "!"); confetti(); }
       if (lmSeen === "" || lmNow !== Number(lmSeen)) store.set("lm." + comp.id, String(lmNow));
       if (comp.goal > 0) {
         var tgNow = teamTotal >= comp.goal ? "1" : "0", tgSeen = store.get("tg." + comp.id);
@@ -840,22 +832,21 @@
         var v = per[mine.id][d] || 0, b = el("i", d > lastDay ? "none" : (f.best > 0 && d === f.bestDay ? "best" : (v >= GOAL ? "hit" : "")));
         b.style.height = (d > lastDay || !f.best ? 0 : Math.max(2, Math.round(v / f.best * 100))) + "%"; b.title = nice(d) + ": " + fmt(v); chart.appendChild(b);
       });
-      var axis = $("axis"); axis.textContent = ""; axis.appendChild(el("span", "", nice(days[0]))); axis.appendChild(el("span", "", "green = " + fmt(GOAL) + "+ \u00B7 gold = best")); axis.appendChild(el("span", "", nice(days[days.length - 1])));
+      var axis = $("axis"); axis.textContent = ""; axis.appendChild(el("span", "", nice(days[0]))); axis.appendChild(el("span", "", "green " + fmt(GOAL) + "+ \u00B7 gold best")); axis.appendChild(el("span", "", nice(days[days.length - 1])));
       var st = $("stats"); st.textContent = "";
-      st.appendChild(kv("Streak (" + fmt(GOAL) + "+ a day)", (f.current ? "\uD83D\uDD25 " : "") + f.current + (f.current === 1 ? " day" : " days") + " \u00B7 best " + f.longest));
-      st.appendChild(kv("Best day", f.best ? fmt(f.best) + " on " + nice(f.bestDay) : "none yet"));
-      st.appendChild(kv("Daily average", fmt(Math.round(f.total / Math.max(1, elapsed)))));
-      st.appendChild(kv("Your distance", dist(f.total)));
+      st.appendChild(kv("Streak", (f.current ? "\uD83D\uDD25 " : "") + f.current + (f.current === 1 ? " day" : " days") + " \u00B7 best " + f.longest));
+      st.appendChild(kv("Best day", f.best ? fmt(f.best) + " \u00B7 " + nice(f.bestDay) : "\u2013"));
+      st.appendChild(kv("Average", fmt(Math.round(f.total / Math.max(1, elapsed)))));
+      st.appendChild(kv("Distance", dist(f.total)));
       if (trophyText(shelf[mine.id])) st.appendChild(kv("Trophies", trophyText(shelf[mine.id])));
       var myRec = records(mine.id);
       if (myRec.day) {
-        st.appendChild(el("div", "lbl", "")); 
-        st.appendChild(kv("\uD83C\uDFC5 All-time best day", fmt(myRec.day) + " on " + nice(myRec.dayOn)));
-        st.appendChild(kv("\uD83C\uDFC5 All-time best week", fmt(myRec.week) + " (week of " + nice(myRec.weekOf) + ")"));
-        st.appendChild(kv("\uD83C\uDFC5 Longest streak ever", myRec.streak + (myRec.streak === 1 ? " day" : " days")));
+        st.appendChild(kv("\uD83C\uDFC5 Record day", fmt(myRec.day) + " \u00B7 " + nice(myRec.dayOn)));
+        st.appendChild(kv("\uD83C\uDFC5 Record week", fmt(myRec.week) + " \u00B7 " + nice(myRec.weekOf)));
+        st.appendChild(kv("\uD83C\uDFC5 Record streak", myRec.streak + (myRec.streak === 1 ? " day" : " days")));
         var oldRec = null; try { oldRec = JSON.parse(store.get("rec")); } catch (e) {}
-        if (oldRec) [["day", "best day", fmt(myRec.day) + " steps"], ["week", "best week", fmt(myRec.week) + " steps"], ["streak", "longest streak", myRec.streak + " days"]].forEach(function (k) {
-          if (myRec[k[0]] > (oldRec[k[0]] || 0) && store.get("recT." + k[0]) !== t) { store.set("recT." + k[0], t); toast("\uD83C\uDFC5 New personal record: " + k[1] + ", " + k[2] + "!"); confetti(); }
+        if (oldRec) [["day", "day", fmt(myRec.day)], ["week", "week", fmt(myRec.week)], ["streak", "streak", myRec.streak + " days"]].forEach(function (k) {
+          if (myRec[k[0]] > (oldRec[k[0]] || 0) && store.get("recT." + k[0]) !== t) { store.set("recT." + k[0], t); toast("\uD83C\uDFC5 New record " + k[1] + ": " + k[2] + "!"); confetti(); }
         });
         store.set("rec", JSON.stringify({ day: myRec.day, week: myRec.week, streak: myRec.streak }));
       }
@@ -872,23 +863,23 @@
       var yv = data.players.map(function (p) { return { p: p, v: per[p.id][yest] || 0 }; }).sort(function (a, b) { return b.v - a.v; });
       if (yv.length && yv[0].v > 0) {
         showRecap = true;
-        recap.appendChild(kv("\uD83D\uDC51 Day winner", yv.filter(function (x) { return x.v === yv[0].v; }).map(function (x) { return x.p.name; }).join(" & ") + " \u00B7 " + fmt(yv[0].v)));
-        if (mine) { var myY = per[mine.id][yest] || 0; recap.appendChild(kv("Your day", fmt(myY) + " \u00B7 " + ord(1 + yv.filter(function (x) { return x.v > myY; }).length) + " of " + yv.length)); }
+        recap.appendChild(kv("\uD83D\uDC51 Winner", yv.filter(function (x) { return x.v === yv[0].v; }).map(function (x) { return x.p.name; }).join(" & ") + " \u00B7 " + fmt(yv[0].v)));
+        if (mine) { var myY = per[mine.id][yest] || 0; recap.appendChild(kv("You", fmt(myY) + " \u00B7 " + ord(1 + yv.filter(function (x) { return x.v > myY; }).length) + " of " + yv.length)); }
         if (mine) duelPairs(yest, firstDay).pairs.forEach(function (pr) {
           if (pr[0] !== mine.id && pr[1] !== mine.id) return;
           var opp = pr[0] === mine.id ? pr[1] : pr[0], a = per[mine.id][yest] || 0, b = per[opp][yest] || 0;
-          recap.appendChild(kv("\u2694\uFE0F Your duel", (a > b ? "Won against " : a < b ? "Lost to " : "Drew with ") + nameOfP[opp] + " \u00B7 " + fmt(a) + " to " + fmt(b)));
+          recap.appendChild(kv("\u2694\uFE0F Duel", (a > b ? "Beat " : a < b ? "Lost to " : "Drew with ") + nameOfP[opp] + " \u00B7 " + fmt(a) + "\u2013" + fmt(b)));
         });
         var dayB = iso(addDays(new Date(), -2));
         if (dayB >= comp.start) {
           var r1 = {}, climber = null; standings(comp, dayB).forEach(function (r) { r1[r.p.id] = r.rank; });
           standings(comp, yest).forEach(function (r) { var gain = (r1[r.p.id] || r.rank) - r.rank; if (gain > 0 && (!climber || gain > climber.gain)) climber = { name: r.p.name, gain: gain }; });
-          if (climber) recap.appendChild(kv("\uD83D\uDCC8 Biggest climber", climber.name + " \u00B7 up " + climber.gain));
+          if (climber) recap.appendChild(kv("\uD83D\uDCC8 Climber", climber.name + " +" + climber.gain));
         }
         if (mine) {
           var sk = 0; for (var sd = parse(yest); iso(sd) >= comp.start && (per[mine.id][iso(sd)] || 0) >= GOAL; sd = addDays(sd, -1)) sk++;
-          if (sk > 0) recap.appendChild(kv("\uD83D\uDD25 Your streak", sk + (sk === 1 ? " day" : " days")));
-          else if (dayB >= comp.start && (per[mine.id][dayB] || 0) >= GOAL) recap.appendChild(kv("Your streak", "ended yesterday"));
+          if (sk > 0) recap.appendChild(kv("\uD83D\uDD25 Streak", sk + (sk === 1 ? " day" : " days")));
+          else if (dayB >= comp.start && (per[mine.id][dayB] || 0) >= GOAL) recap.appendChild(kv("Streak", "ended"));
         }
       }
     }
@@ -910,7 +901,7 @@
 
     // setup values
     $("scName").textContent = me(); $("scCode").textContent = code();
-    $("scUrl").textContent = LIVE ? cfg.supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/log_steps" : "(set after the database is connected)";
+    $("scUrl").textContent = LIVE ? cfg.supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/log_steps" : "\u2013";
     $("syncBtn").href = "shortcuts://run-shortcut?name=" + encodeURIComponent(cfg.shortcutName || "Step Sync");
 
     // organiser lists
