@@ -174,7 +174,8 @@
 
     <div class="card">
       <div class="row"><h2 id="boardTitle" class="grow">Leaderboard</h2><h2 id="boardUnit">Total steps</h2></div>
-      <div id="viewTabs" class="seg hidden"><button data-v="all">Overall</button><button data-v="week">This week</button></div>
+      <div id="boardRange" class="dim small" style="margin:-2px 0 8px"></div>
+      <div id="viewTabs" class="seg hidden"><button data-v="week">This week</button><button data-v="all">Overall</button></div>
       <div id="board"></div>
       <p id="tapHint" class="small dim hidden" style="margin:8px 0 0">Tap a name for more.</p>
       <p id="boardMsg" class="small bad" style="margin:4px 0 0"></p>
@@ -375,7 +376,7 @@
   }
 
   // ---------- state ----------
-  var data = null, pickedComp = "", busy = false, openRow = "", view = "all", duelAll = false, badgeOpen = {};
+  var data = null, pickedComp = "", busy = false, openRow = "", view = "week", duelAll = false, badgeOpen = {};
   var GOAL = Number(cfg.dailyGoal) || 8000, KM_PER_STEP = 0.000762;
   var REACTIONS = ["\uD83D\uDC4F", "\uD83D\uDD25", "\uD83D\uDCAA", "\uD83D\uDC40", "\uD83D\uDE34", "\uD83D\uDC22"];
   var AVATARS = ["\uD83E\uDD8A", "\uD83D\uDC3C", "\uD83E\uDD81", "\uD83D\uDC38", "\uD83D\uDC19", "\uD83E\uDD84", "\uD83D\uDC22", "\uD83D\uDC27", "\uD83D\uDE80", "\u26A1", "\uD83D\uDD25", "\uD83C\uDF35", "\uD83C\uDF55", "\uD83D\uDC5F", "\uD83C\uDFA7", "\uD83D\uDC51"];
@@ -666,6 +667,12 @@
 
     $("boardTitle").textContent = finished ? "Final standings" : "Leaderboard";
     $("boardUnit").textContent = view === "week" ? "Steps this week" : "Total steps";
+    // the dates the numbers below cover
+    var range = "";
+    if (lb && finished) range = nice(lb.start) + " \u2013 " + nice(lb.end) + " \u00B7 every day counted";
+    else if (lb && running) range = (lb.start === t ? "Today only so far" : nice(lb.start) + " \u2013 today") + (view === "week" ? " \u00B7 this week, Monday to Sunday" : " \u00B7 the whole competition so far");
+    else if (lb) range = "Counting starts " + nice(lb.start);
+    $("boardRange").textContent = range;
     $("viewTabs").classList.toggle("hidden", !running);
     [].forEach.call($("viewTabs").children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === view); });
     var lateEnough = new Date().getHours() >= 10;
